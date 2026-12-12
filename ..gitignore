@@ -1,0 +1,16 @@
+# ESPHome build & cache artifacts
+.esphome/
+**/.esphome/
+.pioenvs/
+.piolibdeps/
+build/
+
+# Sensitive credentials (if used)
+secrets.yaml
+
+# OS & Editor temporary files
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
+.vscode/
