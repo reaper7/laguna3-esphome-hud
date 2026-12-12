@@ -28,6 +28,41 @@ A custom, high-contrast automotive digital cockpit and CAN-Bus diagnostic consol
 
 ---
 
+### Wiring Diagram (`JC3248W535C` ↔ `CAN Transceiver` ↔ `OBD2 Port`)
+
+```text
++--------------------------+       +-------------------------+       +-----------------------+
+
+|   Guition JC3248W535C    |       |  3.3V CAN Transceiver   |       |  Laguna III OBD2 Port |
+|        (ESP32-S3)        |       | (SN65HVD230 / TJA1051)  |       |   (500 kbps CAN-HS)   |
++--------------------------+       +-------------------------+       +-----------------------+
+
+|                          |       |                         |       |                       |
+|  3.3V  ------------------+------>| VCC (3.3V)              |       |                       |
+|  GND   ------------------+------>| GND                     |<----->| Pin 4 / 5  (GND)      |
+|                          |       |                         |       |                       |
+|  GPIO17 (CAN TX) --------+------>| CTX / TXD          CANH |<=====>| Pin 6      (CAN-H)    |
+|  GPIO18 (CAN RX) <-------+-------| CRX / RXD          CANL |<=====>| Pin 14     (CAN-L)    |
+|                          |       |                         |       |                       |
+|  5V / USB-C <------------+-------+-------------------------+-------| Pin 16 (+12V -> 5V*)  |
++--------------------------+       +-------------------------+       +-----------------------+
+                                                                      *via 12V-to-5V DC-DC buck
+```
+
+| JC3248W535C Pin | CAN Transceiver Pin | OBD2 Connector (J1962) | Notes |
+| :--- | :--- | :--- | :--- |
+| **`3.3V`** | `VCC` / `3V3` | — | Use a **3.3V-compatible** transceiver (`SN65HVD230` or `TJA1051T/3` with `VIO`). |
+| **`GND`** | `GND` | **Pin 4** or **Pin 5** | Common ground between display, transceiver, and vehicle chassis. |
+| **`GPIO17`** | `TXD` / `CTX` | — | ESP32-S3 TWAI Transmit (`tx_pin: GPIO17`). |
+| **`GPIO18`** | `RXD` / `CRX` | — | ESP32-S3 TWAI Receive (`rx_pin: GPIO18`, Deep Sleep wake-up source). |
+| — | `CANH` | **Pin 6** | High-Speed CAN High (`500 kbps`). Use twisted-pair wire. |
+| — | `CANL` | **Pin 14** | High-Speed CAN Low (`500 kbps`). Use twisted-pair wire. |
+| **`5V` (USB-C / JST)** | — | **Pin 16** (`+12V BAT`) | Power via a step-down **12V → 5V DC-DC buck converter** (or switched ACC fuse). |
+
+> **Termination Resistor Note:** The vehicle's CAN-HS bus is already terminated with `120 Ω` resistors inside the factory ECUs. Do **not** enable an extra `120 Ω` termination jumper on your CAN transceiver module unless bench-testing outside the car.
+
+---
+
 ## Touch Interaction & Gestures
 
 * **Horizontal Swipe (`Left` / `Right`, threshold `135 px`):** Cycles smoothly across the 4 primary telemetry screens:
@@ -136,7 +171,8 @@ On-device diagnostic and validation suite with an on-demand **Wi-Fi SoftAP (`Lag
 ## Project File Structure
 
     ├── laguna-jc3248w535.yaml                 # Main ESPHome config (ESP32-S3, AXS15231B QSPI, TWAI CAN, fonts, Wi-Fi)
-    ├── fonts/                                 # Local TTF/OTF fonts (MDI icons, DSEG7, DotMatrix, Montserrat)
+    ├── laguna-jc3248w535_build.bat            # Portable Windows CLI build & flash helper script
+    ├── fonts/                                 # Local TTF/OTF fonts (DSEG7Classic-Bold, materialdesignicons-webfont)
     └── laguna-jc3248w535/
         ├── laguna_can_dbc.h                   # Centralized CAN IDs & inline decoders (canv_v91.04 & UPA)
         ├── can_analyzer.h                     # Sniffer CAN database & LVGL heat-map renderer
@@ -157,6 +193,31 @@ On-device diagnostic and validation suite with an on-demand **Wi-Fi SoftAP (`Lag
             ├── sniffer_logic.yaml             # NVS slot persistence & background CAN ID discovery
             ├── dev_ui.yaml                    # Developer Console UI
             └── dev_logic.yaml                 # 6 hardware/CAN validation tests & Wi-Fi/BMP server toggle
+
+---
+
+## Building & Flashing
+
+You can compile and flash this project using either the **ESPHome Device Builder** GUI, the included portable Windows CLI helper script, or standard **ESPHome CLI**.
+
+### Option 1: Portable Windows CLI Script (`laguna-jc3248w535_build.bat`)
+Place the repository files in your working directory (e.g., `C:\Users\<user>\esphome\`) and run **`laguna-jc3248w535_build.bat`**. The script automatically detects your local ESPHome / ESPHome Device Builder Python environment and presents an interactive menu:
+* **`[1] COMPILE ONLY`:** Builds the firmware binary (`.esphome/build/laguna-jc3248w535/.pioenvs/laguna-jc3248w535/firmware.bin`) without requiring the ESP32-S3 board to be connected.
+* **`[2] COMPILE & FLASH`:** Compiles the project, auto-detects the USB COM port of the **JC3248W535C**, flashes the firmware, and opens live serial logs.
+* **`[3] CLEAN BUILD FILES`:** Clears the `.esphome` build cache (useful after changing `sdkconfig_options` or C++ header files).
+
+### Option 2: ESPHome Device Builder (Desktop / Home Assistant)
+1. Copy `laguna-jc3248w535.yaml`, the `fonts/` folder, and the `laguna-jc3248w535/` folder into your ESPHome configuration directory.
+2. Open **ESPHome Device Builder**, locate **Laguna JC3248W535**, and click **Install** → **Plug into this computer** (first flash via USB-C) or **Manual download** (Modern format `.bin` for flashing via [ESPHome Web](https://esphome.io)).
+
+### Option 3: Standard Command Line (Linux / macOS / Windows)
+```bash
+# Compile only
+esphome compile laguna-jc3248w535.yaml
+
+# Compile, flash via USB, and monitor logs
+esphome run laguna-jc3248w535.yaml
+```
 
 ---
 
