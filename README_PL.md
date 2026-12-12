@@ -1,5 +1,7 @@
 # Renault Laguna III (X91) 2.0 16V M4R — Kokpit telemetryczny CAN-Bus na ESP32-S3
 
+🌐 **Język:** [🇬🇧 English (README.md)](README.md) | **Polski**
+
 Dedykowany, wysokokontrastowy cyfrowy kokpit samochodowy oraz konsola diagnostyczna CAN-Bus zaprojektowana dla **Renault Laguna III (X91) 2.0 16V M4R** (6-biegowa manualna skrzynia TL4, reflektory halogenowe H7, tylny asystent parkowania UPA). Projekt oparto na **ESPHome** oraz **LVGL 9** dla modułu **Guition JC3248W535C** (pojemnościowy ekran dotykowy IPS 480×320 px), podłączonego bezpośrednio do samochodowej magistrali **CAN-HS 500 kbps** za pomocą zewnętrznego transceivera CAN.
 
 ---
