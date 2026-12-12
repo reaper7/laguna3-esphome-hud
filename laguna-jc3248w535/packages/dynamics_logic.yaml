@@ -1,0 +1,293 @@
+globals:
+  # G-Force & Yaw Rate (0x12E)
+  - id: dyn_lon_g
+    type: float
+    initial_value: '0.0'
+  - id: dyn_lat_g
+    type: float
+    initial_value: '0.0'
+  - id: dyn_yaw_rate
+    type: float
+    initial_value: '0.0'
+  - id: dyn_peak_g
+    type: float
+    initial_value: '0.0'
+
+  # Steering Wheel Angle & Speed (0x0C6)
+  - id: dyn_steer_deg
+    type: float
+    initial_value: '0.0'
+  - id: dyn_steer_spd
+    type: float
+    initial_value: '0.0'
+
+  # Individual 4-Wheel Speeds in km/h (0x29A & 0x29C)
+  - id: dyn_spd_fl
+    type: float
+    initial_value: '0.0'
+  - id: dyn_spd_fr
+    type: float
+    initial_value: '0.0'
+  - id: dyn_spd_rl
+    type: float
+    initial_value: '0.0'
+  - id: dyn_spd_rr
+    type: float
+    initial_value: '0.0'
+
+  # 3 Pedals: Clutch (0x2F8 B4 + 0x35C B6), Brake (0x352 B4 + 0x35C/0x352), Throttle (0x186 B6..B7)
+  - id: dyn_clutch_pct
+    type: int
+    initial_value: '0'
+  - id: dyn_clutch_pot_valid
+    type: bool
+    initial_value: 'false'
+  - id: dyn_clutch_min_sw
+    type: bool
+    initial_value: 'false'
+  - id: dyn_clutch_max_sw
+    type: bool
+    initial_value: 'false'
+  - id: dyn_brk_bar
+    type: float
+    initial_value: '0.0'
+  - id: dyn_brk_sw_on
+    type: bool
+    initial_value: 'false'
+  - id: dyn_throttle_pct
+    type: int
+    initial_value: '0'
+
+  # Traction Regulation hold-until timestamps in ms (0x242 + 0x666)
+  - id: dyn_abs_until
+    type: uint32_t
+    initial_value: '0'
+  - id: dyn_asr_until
+    type: uint32_t
+    initial_value: '0'
+  - id: dyn_esp_until
+    type: uint32_t
+    initial_value: '0'
+  - id: dyn_msr_until
+    type: uint32_t
+    initial_value: '0'
+
+interval:
+  # 20 Hz UI updater for Vehicle Dynamics & all 3 Pedals (active_page == 1)
+  - interval: 50ms
+    then:
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 1;'
+          then:
+            - lambda: |-
+                static bool bars_init = false;
+                if (!bars_init) {
+                  lv_bar_set_mode(id(bar_dyn_steer), LV_BAR_MODE_SYMMETRICAL);
+                  bars_init = true;
+                }
+
+                // 1. 2D G-Force Radar dot
+                float lat = id(dyn_lat_g);
+                float lon = id(dyn_lon_g);
+                float total_g = sqrtf(lat * lat + lon * lon);
+                if (total_g > id(dyn_peak_g) && total_g < 2.5f) {
+                  id(dyn_peak_g) = total_g;
+                }
+
+                int32_t dot_x = 63;
+                int32_t dot_y = 63;
+                if (total_g > 0.002f) {
+                  float clamped_g = (total_g > 1.0f) ? 1.0f : total_g;
+                  float scaled_r = sqrtf(clamped_g) * 62.0f;
+                  dot_x = 63 + (int32_t)roundf((lat / total_g) * scaled_r);
+                  dot_y = 63 + (int32_t)roundf((lon / total_g) * scaled_r);
+                }
+                lv_obj_set_pos(id(dyn_g_dot), dot_x, dot_y);
+                uint32_t dot_col = (total_g >= 0.65f) ? 0xF85149 : ((total_g >= 0.35f) ? 0xF59E0B : 0x38BDF8);
+                lv_obj_set_style_bg_color(id(dyn_g_dot), lv_color_hex(dot_col), 0);
+
+                char buf[24];
+                snprintf(buf, sizeof(buf), "%+.2f G", lat);
+                lv_label_set_text(id(dyn_lat_g_lbl), buf);
+                snprintf(buf, sizeof(buf), "%+.2f G", lon);
+                lv_label_set_text(id(dyn_lon_g_lbl), buf);
+                snprintf(buf, sizeof(buf), "%+.1f °/s", id(dyn_yaw_rate));
+                lv_label_set_text(id(dyn_yaw_lbl), buf);
+                snprintf(buf, sizeof(buf), "MAX: %.2f G", id(dyn_peak_g));
+                lv_label_set_text(id(dyn_g_peak_lbl), buf);
+
+                // 2. Steering Angle & Speed (0x0C6)
+                float st = id(dyn_steer_deg);
+                int32_t st_clamped = (st > 540.0f) ? 540 : ((st < -540.0f) ? -540 : (int32_t)roundf(st));
+                lv_bar_set_value(id(bar_dyn_steer), st_clamped, LV_ANIM_OFF);
+                if (fabsf(st) < 2.0f) {
+                  lv_label_set_text(id(dyn_steer_lbl), "0°");
+                } else if (st > 0.0f) {
+                  snprintf(buf, sizeof(buf), "R %.0f°", st);
+                  lv_label_set_text(id(dyn_steer_lbl), buf);
+                } else {
+                  snprintf(buf, sizeof(buf), "L %.0f°", fabsf(st));
+                  lv_label_set_text(id(dyn_steer_lbl), buf);
+                }
+                snprintf(buf, sizeof(buf), "%.0f °/s", fabsf(id(dyn_steer_spd)));
+                lv_label_set_text(id(dyn_steer_spd_lbl), buf);
+
+                // 3. 4-Wheel Speeds & Slip Detection
+                float fl = id(dyn_spd_fl);
+                float fr = id(dyn_spd_fr);
+                float rl = id(dyn_spd_rl);
+                float rr = id(dyn_spd_rr);
+                snprintf(buf, sizeof(buf), "%.1f", fl); lv_label_set_text(id(wheel_fl_lbl), buf);
+                snprintf(buf, sizeof(buf), "%.1f", fr); lv_label_set_text(id(wheel_fr_lbl), buf);
+                snprintf(buf, sizeof(buf), "%.1f", rl); lv_label_set_text(id(wheel_rl_lbl), buf);
+                snprintf(buf, sizeof(buf), "%.1f", rr); lv_label_set_text(id(wheel_rr_lbl), buf);
+
+                float rear_avg = (rl + rr) * 0.5f;
+                bool fl_slip = (rear_avg > 5.0f && fabsf(fl - rear_avg) > 4.0f);
+                bool fr_slip = (rear_avg > 5.0f && fabsf(fr - rear_avg) > 4.0f);
+                lv_obj_set_style_border_color(id(wheel_fl_box), lv_color_hex(fl_slip ? 0xF59E0B : 0x3FB950), 0);
+                lv_obj_set_style_border_color(id(wheel_fr_box), lv_color_hex(fr_slip ? 0xF59E0B : 0x3FB950), 0);
+
+                // 4. Pedal 1: CLUTCH (Potentiometer 0x2F8 if available, else 3-step fallback 0% / 50% / 100% from 0x35C switches)
+                int clt = 0;
+                if (id(dyn_clutch_pot_valid)) {
+                  clt = id(dyn_clutch_pct);
+                } else if (id(dyn_clutch_max_sw)) {
+                  clt = 100;
+                } else if (id(dyn_clutch_min_sw)) {
+                  clt = 50;
+                }
+                lv_bar_set_value(id(bar_dyn_clutch), clt, LV_ANIM_ON);
+                snprintf(buf, sizeof(buf), "%d%%", clt);
+                lv_label_set_text(id(dyn_clutch_lbl), buf);
+                lv_led_set_color(id(led_clutch_min), lv_color_hex(id(dyn_clutch_min_sw) ? 0x38BDF8 : 0x30363D));
+                lv_led_set_color(id(led_clutch_max), lv_color_hex(id(dyn_clutch_max_sw) ? 0xA855F7 : 0x30363D));
+
+                // 5. Pedal 2: BRAKE (Stop Lamp LED + Hydraulic Pressure)
+                int32_t brk_int = (int32_t)roundf(id(dyn_brk_bar));
+                if (brk_int > 120) brk_int = 120;
+                if (brk_int < 0) brk_int = 0;
+                lv_bar_set_value(id(bar_dyn_brake), brk_int, LV_ANIM_OFF);
+                snprintf(buf, sizeof(buf), "%ld bar", (long)brk_int);
+                lv_label_set_text(id(dyn_brake_lbl), buf);
+                bool brk_active = id(dyn_brk_sw_on) || (brk_int > 1);
+                lv_led_set_color(id(led_dyn_brake_sw), lv_color_hex(brk_active ? 0xF85149 : 0x30363D));
+
+                // 6. Pedal 3: THROTTLE (Accelerator Position 0..100%)
+                int thr = id(dyn_throttle_pct);
+                lv_bar_set_value(id(bar_dyn_throttle), thr, LV_ANIM_OFF);
+                snprintf(buf, sizeof(buf), "%d%%", thr);
+                lv_label_set_text(id(dyn_throttle_lbl), buf);
+
+                // 7. Traction Control LEDs (ABS/ASR/ESP/MSR with 350ms visual pulse hold)
+                uint32_t now_tc = millis();
+                lv_led_set_color(id(led_dyn_abs), lv_color_hex((now_tc < id(dyn_abs_until)) ? 0xF85149 : 0x30363D));
+                lv_led_set_color(id(led_dyn_asr), lv_color_hex((now_tc < id(dyn_asr_until)) ? 0xF59E0B : 0x30363D));
+                lv_led_set_color(id(led_dyn_esp), lv_color_hex((now_tc < id(dyn_esp_until)) ? 0xF85149 : 0x30363D));
+                lv_led_set_color(id(led_dyn_msr), lv_color_hex((now_tc < id(dyn_msr_until)) ? 0x38BDF8 : 0x30363D));
+
+canbus:
+  - id: !extend laguna_can
+    on_frame:
+      # 1. Longitudinal/Transversal Acceleration & Yaw Rate - ID 0x12E
+      - can_id: 0x12E
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              id(last_can_rx) = millis();
+              id(dyn_lon_g) = can_dbc::decode_lon_accel_g(x);
+              id(dyn_lat_g) = can_dbc::decode_lat_accel_g(x);
+              id(dyn_yaw_rate) = can_dbc::decode_yaw_rate_degs(x);
+
+      # 2. Steering Wheel Angle & Rotation Speed - ID 0x0C6
+      - can_id: 0x0C6
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              id(last_can_rx) = millis();
+              id(dyn_steer_deg) = can_dbc::decode_steering_angle_deg(x);
+              id(dyn_steer_spd) = can_dbc::decode_steering_speed_degs(x);
+
+      # 3. Front Right & Left Wheel Speeds - ID 0x29A
+      - can_id: 0x29A
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              id(last_can_rx) = millis();
+              if (x.size() >= 4) {
+                id(dyn_spd_fr) = can_dbc::decode_wheel_speed_kmh(x[0], x[1]);
+                id(dyn_spd_fl) = can_dbc::decode_wheel_speed_kmh(x[2], x[3]);
+              }
+
+      # 4. Rear Left & Right Wheel Speeds - ID 0x29C
+      - can_id: 0x29C
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              id(last_can_rx) = millis();
+              if (x.size() >= 4) {
+                id(dyn_spd_rl) = can_dbc::decode_wheel_speed_kmh(x[0], x[1]);
+                id(dyn_spd_rr) = can_dbc::decode_wheel_speed_kmh(x[2], x[3]);
+              }
+
+      # 5. Fine Clutch Position Potentiometer - ID 0x2F8
+      - can_id: 0x2F8
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              id(last_can_rx) = millis();
+              int clt = can_dbc::decode_fine_clutch_pct(x);
+              if (clt >= 0) {
+                if (clt > 0) id(dyn_clutch_pot_valid) = true;
+                id(dyn_clutch_pct) = clt;
+              }
+
+      # 6. Clutch Min/Max Travel Switches & Fast Brake Pedal Switch - ID 0x35C
+      - can_id: 0x35C
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              id(last_can_rx) = millis();
+              id(dyn_brk_sw_on) = can_dbc::decode_brake_switch(x);
+              id(dyn_clutch_max_sw) = can_dbc::decode_clutch_max_switch(x);
+              id(dyn_clutch_min_sw) = can_dbc::decode_clutch_min_switch(x);
+
+      # 7. Hydraulic Braking Pressure - ID 0x352
+      - can_id: 0x352
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              id(last_can_rx) = millis();
+              id(dyn_brk_bar) = can_dbc::decode_brake_pressure_bar(x);
+
+      # 8. Throttle / Accelerator Pedal Position - ID 0x186
+      - can_id: 0x186
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              id(last_can_rx) = millis();
+              id(dyn_throttle_pct) = can_dbc::decode_throttle_pedal_pct(x);
+
+      # 9. ABS / ASR / ESP / MSR Regulation Flags - ID 0x242
+      - can_id: 0x242
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              uint32_t now = millis();
+              id(last_can_rx) = now;
+              if (can_dbc::decode_abs_active(x)) id(dyn_abs_until) = now + 350;
+              if (can_dbc::decode_asr_active(x)) id(dyn_asr_until) = now + 350;
+              if (can_dbc::decode_esp_active(x)) id(dyn_esp_until) = now + 350;
+              if (can_dbc::decode_msr_active(x)) id(dyn_msr_until) = now + 350;
+
+      # 10. Cluster ESP Slip Indicator Request - ID 0x666
+      - can_id: 0x666
+        then:
+          - lambda: |-
+              if (id(active_page) != 1) return;
+              uint32_t now = millis();
+              id(last_can_rx) = now;
+              if (can_dbc::decode_cluster_esp_lamp(x)) {
+                id(dyn_esp_until) = now + 350;
+              }

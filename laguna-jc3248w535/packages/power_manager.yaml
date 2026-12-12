@@ -1,0 +1,68 @@
+globals:
+  # Tracks Stage 1 screen sleep state (backlight off + LVGL paused)
+  - id: display_sleeping
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+script:
+  # Wakes display from Stage 1 sleep immediately when CAN traffic resumes or screen is touched
+  - id: wake_display_from_sleep
+    then:
+      - if:
+          condition:
+            lambda: 'return id(display_sleeping);'
+          then:
+            - lambda: |-
+                id(display_sleeping) = false;
+                id(active_page) = 0;
+            - lvgl.resume:
+            - script.execute: update_nav_dots
+            - script.execute: reset_cockpit_ui
+            - lvgl.page.show: main_page
+            - lambda: |-
+                auto call = id(backlight).turn_on();
+                call.set_brightness(id(is_night_mode) ? 0.38f : 0.75f);
+                call.perform();
+            - script.execute: run_boot_sweep
+
+interval:
+  # Two-stage power management: Stage 1 (15s CAN silence -> screen off), Stage 2 (5min -> deep_sleep)
+  - interval: 1s
+    then:
+      - lambda: |-
+          uint32_t now = millis();
+          uint32_t last_rx = id(last_can_rx);
+
+          // Bench safety: if no CAN frame was ever received since boot, never enter deep_sleep
+          if (last_rx == 0) return;
+
+          uint32_t silence_ms = now - last_rx;
+
+          // Stage 1: After 15 seconds of CAN silence (and vehicle stopped), turn off screen & pause LVGL
+          if (silence_ms > 15000 && !id(display_sleeping) && id(vehicle_speed) == 0 && id(engine_rpm) == 0) {
+            id(display_sleeping) = true;
+            auto call = id(backlight).turn_off();
+            call.perform();
+            id(lvgl_ui)->set_paused(true, false);
+            return;
+          }
+
+          // Stage 2: After 5 minutes (300,000 ms) of continuous CAN silence, lock TX pin recessive & enter deep_sleep
+          if (silence_ms > 300000 && id(display_sleeping) && id(vehicle_speed) == 0 && id(engine_rpm) == 0) {
+            gpio_set_direction(GPIO_NUM_17, GPIO_MODE_OUTPUT);
+            gpio_set_level(GPIO_NUM_17, 1);
+            gpio_hold_en(GPIO_NUM_17);
+            gpio_deep_sleep_hold_en();
+            stop_bmp_screenshot_server();
+            id(deep_sleep_control)->begin_sleep();
+          }
+
+canbus:
+  # Immediate Stage 1 wake-up trigger upon first CAN frame on GPIO18 (zero overhead when awake)
+  - id: !extend laguna_can
+    on_frame:
+      - can_id: 0x000
+        can_id_mask: 0x000
+        then:
+          - lambda: 'if (id(display_sleeping)) id(wake_display_from_sleep)->execute();'

@@ -1,0 +1,190 @@
+globals:
+  # Individual door & hatch open states from 0x5DE
+  - id: body_fl_open
+    type: bool
+    initial_value: 'false'
+  - id: body_fr_open
+    type: bool
+    initial_value: 'false'
+  - id: body_rl_open
+    type: bool
+    initial_value: 'false'
+  - id: body_rr_open
+    type: bool
+    initial_value: 'false'
+  - id: body_boot_open
+    type: bool
+    initial_value: 'false'
+
+  # Exterior lighting & turn signals state for Page 4
+  - id: body_pos_on
+    type: bool
+    initial_value: 'false'
+  - id: body_turn_state
+    type: uint8_t
+    initial_value: '0'
+
+script:
+  # Instant (<1ms) UI updater called directly from CAN on_frame handlers when active_page == 3
+  - id: refresh_body_ui
+    then:
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 3;'
+          then:
+            - lambda: |-
+                static uint8_t last_door_mask = 0xFF;
+                static uint16_t last_light_mask = 0xFFFF;
+
+                // 1. Update 4 swing-out doors & tailgate (0x3D5245 muted grey-green closed, 0xF85149 red open)
+                bool fl = id(body_fl_open);
+                bool fr = id(body_fr_open);
+                bool rl = id(body_rl_open);
+                bool rr = id(body_rr_open);
+                bool boot = id(body_boot_open);
+
+                uint8_t door_mask = (fl ? 1 : 0) | (fr ? 2 : 0) | (rl ? 4 : 0) | (rr ? 8 : 0) | (boot ? 16 : 0);
+                if (door_mask != last_door_mask) {
+                  last_door_mask = door_mask;
+                  lv_obj_set_style_transform_angle(id(body_door_fl), fl ? 280 : 0, 0);
+                  lv_obj_set_style_bg_color(id(body_door_fl), lv_color_hex(fl ? 0xF85149 : 0x3D5245), 0);
+
+                  lv_obj_set_style_transform_angle(id(body_door_fr), fr ? -280 : 0, 0);
+                  lv_obj_set_style_bg_color(id(body_door_fr), lv_color_hex(fr ? 0xF85149 : 0x3D5245), 0);
+
+                  lv_obj_set_style_transform_angle(id(body_door_rl), rl ? 280 : 0, 0);
+                  lv_obj_set_style_bg_color(id(body_door_rl), lv_color_hex(rl ? 0xF85149 : 0x3D5245), 0);
+
+                  lv_obj_set_style_transform_angle(id(body_door_rr), rr ? -280 : 0, 0);
+                  lv_obj_set_style_bg_color(id(body_door_rr), lv_color_hex(rr ? 0xF85149 : 0x3D5245), 0);
+
+                  lv_obj_set_style_bg_color(id(body_tailgate), lv_color_hex(boot ? 0xF85149 : 0x3D5245), 0);
+
+                  if (door_mask != 0) {
+                    lv_label_set_text(id(body_door_status_lbl), "OPEN WARNING");
+                    lv_obj_set_style_text_color(id(body_door_status_lbl), lv_color_hex(0xF85149), 0);
+                  } else {
+                    lv_label_set_text(id(body_door_status_lbl), "ALL DOORS CLOSED");
+                    lv_obj_set_style_text_color(id(body_door_status_lbl), lv_color_hex(0x3FB950), 0);
+                  }
+                }
+
+                // 2. Update Front & Rear Lighting + Turn Signals immediately on state change
+                uint8_t turn = id(body_turn_state);
+                bool pos = id(body_pos_on) || id(light_low);
+                bool low = id(light_low);
+                bool high = id(light_high);
+                bool fog_f = id(light_fog_front);
+                bool fog_r = id(light_fog_rear);
+                bool stop = id(foot_brake_on);
+                bool rev = id(gear_reverse);
+
+                uint16_t light_mask = (turn & 0x07) |
+                                      (pos ? 0x0008 : 0) |
+                                      (low ? 0x0010 : 0) |
+                                      (high ? 0x0020 : 0) |
+                                      (fog_f ? 0x0040 : 0) |
+                                      (fog_r ? 0x0080 : 0) |
+                                      (stop ? 0x0100 : 0) |
+                                      (rev ? 0x0200 : 0);
+
+                if (light_mask != last_light_mask) {
+                  last_light_mask = light_mask;
+                  bool turn_l = (turn == 1 || turn == 3);
+                  bool turn_r = (turn == 2 || turn == 3);
+
+                  uint32_t col_tl = turn_l ? 0xFACC15 : 0x242C38;
+                  uint32_t col_tr = turn_r ? 0xFACC15 : 0x242C38;
+                  lv_obj_set_style_bg_color(id(f_turn_l), lv_color_hex(col_tl), 0);
+                  lv_obj_set_style_bg_color(id(r_turn_l), lv_color_hex(col_tl), 0);
+                  lv_obj_set_style_border_color(id(body_mirror_l), lv_color_hex(turn_l ? 0xFACC15 : 0x8B949E), 0);
+
+                  lv_obj_set_style_bg_color(id(f_turn_r), lv_color_hex(col_tr), 0);
+                  lv_obj_set_style_bg_color(id(r_turn_r), lv_color_hex(col_tr), 0);
+                  lv_obj_set_style_border_color(id(body_mirror_r), lv_color_hex(turn_r ? 0xFACC15 : 0x8B949E), 0);
+
+                  lv_obj_set_style_bg_color(id(f_pos_l), lv_color_hex(pos ? 0xF97316 : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(f_pos_r), lv_color_hex(pos ? 0xF97316 : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(f_low_l), lv_color_hex(low ? 0xFEF08A : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(f_low_r), lv_color_hex(low ? 0xFEF08A : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(f_high_l), lv_color_hex(high ? 0xFFFFFF : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(f_high_r), lv_color_hex(high ? 0xFFFFFF : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(f_fog_l), lv_color_hex(fog_f ? 0xFFFFFF : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(f_fog_r), lv_color_hex(fog_f ? 0xFFFFFF : 0x242C38), 0);
+
+                  if (high) {
+                    lv_label_set_text(id(body_front_lights_lbl), "HIGH BEAM ON");
+                    lv_obj_set_style_text_color(id(body_front_lights_lbl), lv_color_hex(0xFFFFFF), 0);
+                  } else if (low) {
+                    lv_label_set_text(id(body_front_lights_lbl), fog_f ? "LOW BEAM + FOG" : "LOW BEAM ON");
+                    lv_obj_set_style_text_color(id(body_front_lights_lbl), lv_color_hex(0xFEF08A), 0);
+                  } else if (pos) {
+                    lv_label_set_text(id(body_front_lights_lbl), "POSITION LIGHTS");
+                    lv_obj_set_style_text_color(id(body_front_lights_lbl), lv_color_hex(0xF97316), 0);
+                  } else {
+                    lv_label_set_text(id(body_front_lights_lbl), "FRONT LIGHTS OFF");
+                    lv_obj_set_style_text_color(id(body_front_lights_lbl), lv_color_hex(0x8B949E), 0);
+                  }
+
+                  uint32_t tail_col = stop ? 0xEF4444 : (pos ? 0x991B1B : 0x242C38);
+                  lv_obj_set_style_bg_color(id(r_tail_l), lv_color_hex(tail_col), 0);
+                  lv_obj_set_style_bg_color(id(r_tail_r), lv_color_hex(tail_col), 0);
+                  lv_obj_set_style_bg_color(id(r_stop_mid), lv_color_hex(stop ? 0xEF4444 : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(r_fog_l), lv_color_hex(fog_r ? 0xF97316 : 0x242C38), 0);
+                  lv_obj_set_style_bg_color(id(r_rev_r), lv_color_hex(rev ? 0xFFFFFF : 0x242C38), 0);
+
+                  if (stop) {
+                    lv_label_set_text(id(body_rear_lights_lbl), "BRAKE LIGHTS");
+                    lv_obj_set_style_text_color(id(body_rear_lights_lbl), lv_color_hex(0xEF4444), 0);
+                  } else if (rev) {
+                    lv_label_set_text(id(body_rear_lights_lbl), "REVERSE GEAR");
+                    lv_obj_set_style_text_color(id(body_rear_lights_lbl), lv_color_hex(0xFFFFFF), 0);
+                  } else if (fog_r) {
+                    lv_label_set_text(id(body_rear_lights_lbl), "REAR FOG ON");
+                    lv_obj_set_style_text_color(id(body_rear_lights_lbl), lv_color_hex(0xF97316), 0);
+                  } else {
+                    lv_label_set_text(id(body_rear_lights_lbl), pos ? "TAIL LIGHTS ON" : "REAR IDLE");
+                    lv_obj_set_style_text_color(id(body_rear_lights_lbl), lv_color_hex(0x8B949E), 0);
+                  }
+                }
+
+canbus:
+  - id: !extend laguna_can
+    on_frame:
+      # Doors, Tailgate, Exterior Lights & Turn Signals - ID 0x5DE (can_dbc)
+      - can_id: 0x5DE
+        then:
+          - lambda: |-
+              if (id(active_page) != 3) return;
+              id(last_can_rx) = millis();
+              id(body_turn_state) = can_dbc::decode_turn_signals(x);
+              id(body_pos_on) = can_dbc::decode_pos_lights(x);
+              id(light_low) = can_dbc::decode_low_beam(x);
+              id(light_high) = can_dbc::decode_high_beam(x);
+              id(light_fog_front) = can_dbc::decode_front_fog(x);
+              id(light_fog_rear) = can_dbc::decode_rear_fog(x);
+              id(body_fl_open) = can_dbc::decode_door_fl_open(x);
+              id(body_fr_open) = can_dbc::decode_door_fr_open(x);
+              id(body_rl_open) = can_dbc::decode_door_rl_open(x);
+              id(body_rr_open) = can_dbc::decode_door_rr_open(x);
+              id(body_boot_open) = can_dbc::decode_boot_open(x);
+          - script.execute: refresh_body_ui
+
+      # Foot Brake Switch for Rear Stop Lights - ID 0x35C (can_dbc)
+      - can_id: 0x35C
+        then:
+          - lambda: |-
+              if (id(active_page) != 3) return;
+              id(last_can_rx) = millis();
+              id(foot_brake_on) = can_dbc::decode_brake_switch(x);
+          - script.execute: refresh_body_ui
+
+      # Reverse Gear for Rear White Reverse Light - ID 0x212 (can_dbc)
+      - can_id: 0x212
+        then:
+          - lambda: |-
+              if (id(active_page) != 3) return;
+              id(last_can_rx) = millis();
+              id(gear_reverse) = can_dbc::decode_gear_reverse(x);
+          - script.execute: refresh_body_ui
+

@@ -1,0 +1,294 @@
+globals:
+  # OBD2 Mode 0x01 live values (polled ONLY at standstill with engine running when active_page == 2)
+  - id: eng_ign_adv
+    type: float
+    initial_value: '-999.0'
+  - id: eng_o2_volt
+    type: float
+    initial_value: '0.0'
+  - id: eng_stft_pct
+    type: float
+    initial_value: '0.0'
+  - id: eng_ltft_pct
+    type: float
+    initial_value: '0.0'
+  - id: eng_maf_gs
+    type: float
+    initial_value: '-1.0'
+  - id: eng_iat_c
+    type: int
+    initial_value: '-99'
+  - id: eng_tps_pct
+    type: int
+    initial_value: '-1'
+  - id: eng_obd_valid
+    type: bool
+    initial_value: 'false'
+  - id: eng_poll_idx
+    type: uint8_t
+    initial_value: '0'
+  - id: eng_pid_ready
+    type: bool
+    initial_value: 'true'
+  - id: eng_last_tx_ms
+    type: uint32_t
+    initial_value: '0'
+  - id: eng_last_rx_hex
+    type: std::string
+    initial_value: '""'
+
+  # Passive CAN engine & electrical load values (0x186 & 0x212)
+  - id: eng_torque_nm
+    type: float
+    initial_value: '0.0'
+  - id: eng_alt_pct
+    type: int
+    initial_value: '0'
+  - id: eng_alt_watts
+    type: int
+    initial_value: '0'
+
+interval:
+  # Sequenced OBD2 state machine (strictly standstill + engine running, 7 verified M4R PIDs)
+  - interval: 35ms
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(active_page) == 2 &&
+                     id(vehicle_speed) == 0 &&
+                     id(engine_rpm) > 300 &&
+                     id(last_can_rx) > 0 &&
+                     (millis() - id(last_can_rx) < 1500);
+          then:
+            - lambda: |-
+                uint32_t now = millis();
+                if (!id(eng_pid_ready) && (now - id(eng_last_tx_ms) < 110)) {
+                  return;
+                }
+
+                std::vector<uint8_t> data;
+                switch (id(eng_poll_idx)) {
+                  case 0: data = {0x02, 0x01, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00}; break; // Ignition Advance
+                  case 1: data = {0x02, 0x01, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00}; break; // O2 Sensor B1S1 (0..1V)
+                  case 2: data = {0x02, 0x01, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00}; break; // MAF Air Flow (g/s)
+                  case 3: data = {0x02, 0x01, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x00}; break; // IAT (°C)
+                  case 4: data = {0x02, 0x01, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00}; break; // TPS (%)
+                  case 5: data = {0x02, 0x01, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00}; break; // STFT B1 (%)
+                  case 6: data = {0x02, 0x01, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00}; break; // LTFT B1 (%)
+                }
+
+                id(eng_poll_idx) = (id(eng_poll_idx) + 1) % 7;
+                id(eng_pid_ready) = false;
+                id(eng_last_tx_ms) = now;
+                id(laguna_can)->send_data(can_dbc::ID_OBD2_BROADCAST, false, data);
+
+  # 4 Hz UI updater for Engine & OBD2 Live page (active_page == 2)
+  - interval: 250ms
+    then:
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 2;'
+          then:
+            - lambda: |-
+                static lv_obj_t * line_ign = nullptr;
+                static lv_obj_t * line_o2 = nullptr;
+                static lv_point_precise_t pts_ign[50];
+                static lv_point_precise_t pts_o2[50];
+                static float hist_ign[50] = {0};
+                static float hist_o2[50] = {0};
+
+                if (line_ign == nullptr) {
+                  for (int i = 0; i < 50; i++) {
+                    pts_ign[i].x = (lv_value_precise_t)(i * 4 + 4);
+                    pts_ign[i].y = 48;
+                    pts_o2[i].x = (lv_value_precise_t)(i * 4 + 4);
+                    pts_o2[i].y = 88;
+                  }
+                  line_ign = lv_line_create(id(eng_ign_chart_box));
+                  lv_obj_set_style_line_width(line_ign, 2, 0);
+                  lv_obj_set_style_line_color(line_ign, lv_color_hex(0x38BDF8), 0);
+                  lv_obj_set_style_line_rounded(line_ign, true, 0);
+                  lv_line_set_points(line_ign, pts_ign, 50);
+
+                  line_o2 = lv_line_create(id(eng_o2_chart_box));
+                  lv_obj_set_style_line_width(line_o2, 2, 0);
+                  lv_obj_set_style_line_color(line_o2, lv_color_hex(0x3FB950), 0);
+                  lv_obj_set_style_line_rounded(line_o2, true, 0);
+                  lv_line_set_points(line_o2, pts_o2, 50);
+
+                  lv_bar_set_mode(id(bar_eng_stft), LV_BAR_MODE_SYMMETRICAL);
+                  lv_bar_set_mode(id(bar_eng_ltft), LV_BAR_MODE_SYMMETRICAL);
+                }
+
+                bool can_alive = (id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1500));
+                bool polling_ok = can_alive && (id(vehicle_speed) == 0) && (id(engine_rpm) > 300);
+                if (!can_alive) {
+                  lv_led_set_color(id(eng_obd_led), lv_color_hex(0x484F58));
+                  lv_label_set_text(id(eng_obd_status_lbl), "NO CAN BUS");
+                  lv_obj_set_style_text_color(id(eng_obd_status_lbl), lv_color_hex(0x8B949E), 0);
+                } else if (polling_ok) {
+                  lv_led_set_color(id(eng_obd_led), lv_color_hex(0x3FB950));
+                  if (!id(eng_last_rx_hex).empty()) {
+                    lv_label_set_text(id(eng_obd_status_lbl), id(eng_last_rx_hex).c_str());
+                  } else {
+                    lv_label_set_text(id(eng_obd_status_lbl), "OBD2 IDLE LIVE");
+                  }
+                  lv_obj_set_style_text_color(id(eng_obd_status_lbl), lv_color_hex(0x3FB950), 0);
+                } else if (id(vehicle_speed) > 0) {
+                  lv_led_set_color(id(eng_obd_led), lv_color_hex(0xF59E0B));
+                  lv_label_set_text(id(eng_obd_status_lbl), "MOVING - CAN ONLY");
+                  lv_obj_set_style_text_color(id(eng_obd_status_lbl), lv_color_hex(0xF59E0B), 0);
+                } else {
+                  lv_led_set_color(id(eng_obd_led), lv_color_hex(0xF59E0B));
+                  lv_label_set_text(id(eng_obd_status_lbl), "ENGINE OFF - CAN ONLY");
+                  lv_obj_set_style_text_color(id(eng_obd_status_lbl), lv_color_hex(0xF59E0B), 0);
+                }
+
+                char buf[24];
+                if (id(eng_obd_valid)) {
+                  bool idle_no_gas = (id(vehicle_speed) == 0) && (id(engine_rpm) > 500 && id(engine_rpm) < 950) && (id(pedal_req_pct) == 0);
+                  bool warm_idle = idle_no_gas && (id(temp_coolant) >= 70);
+
+                  if (id(eng_ign_adv) > -100.0f) {
+                    float ign = id(eng_ign_adv);
+                    snprintf(buf, sizeof(buf), "%+.1f °", ign);
+                    lv_label_set_text(id(eng_ign_val_lbl), buf);
+                    bool ign_warn = idle_no_gas && (ign < 0.0f || ign > 25.0f);
+                    lv_obj_set_style_text_color(id(eng_ign_val_lbl), lv_color_hex(ign_warn ? 0xF59E0B : 0x38BDF8), 0);
+                    for (int i = 0; i < 49; i++) hist_ign[i] = hist_ign[i + 1];
+                    hist_ign[49] = ign;
+                    for (int i = 0; i < 50; i++) {
+                      float cl = (hist_ign[i] < -10.0f) ? -10.0f : ((hist_ign[i] > 50.0f) ? 50.0f : hist_ign[i]);
+                      pts_ign[i].y = (lv_value_precise_t)(90.0f - ((cl + 10.0f) / 60.0f) * 84.0f);
+                    }
+                    lv_line_set_points(line_ign, pts_ign, 50);
+                  }
+
+                  float o2 = id(eng_o2_volt);
+                  snprintf(buf, sizeof(buf), "%.2f V", o2);
+                  lv_label_set_text(id(eng_o2_val_lbl), buf);
+                  for (int i = 0; i < 49; i++) hist_o2[i] = hist_o2[i + 1];
+                  hist_o2[49] = o2;
+                  for (int i = 0; i < 50; i++) {
+                    float cl = (hist_o2[i] < 0.0f) ? 0.0f : ((hist_o2[i] > 1.0f) ? 1.0f : hist_o2[i]);
+                    pts_o2[i].y = (lv_value_precise_t)(90.0f - cl * 84.0f);
+                  }
+                  lv_line_set_points(line_o2, pts_o2, 50);
+
+                  float stft = id(eng_stft_pct);
+                  float ltft = id(eng_ltft_pct);
+                  snprintf(buf, sizeof(buf), "%+.1f%%", stft);
+                  lv_label_set_text(id(eng_stft_lbl), buf);
+                  snprintf(buf, sizeof(buf), "%+.1f%%", ltft);
+                  lv_label_set_text(id(eng_ltft_lbl), buf);
+                  int32_t st_i = (stft > 25.0f) ? 25 : ((stft < -25.0f) ? -25 : (int32_t)roundf(stft));
+                  int32_t lt_i = (ltft > 25.0f) ? 25 : ((ltft < -25.0f) ? -25 : (int32_t)roundf(ltft));
+                  lv_bar_set_value(id(bar_eng_stft), st_i, LV_ANIM_OFF);
+                  lv_bar_set_value(id(bar_eng_ltft), lt_i, LV_ANIM_OFF);
+
+                  bool stft_alert = fabsf(stft) > 10.0f;
+                  bool ltft_alert = fabsf(ltft) > 10.0f;
+                  lv_obj_set_style_bg_color(id(bar_eng_stft), lv_color_hex(stft_alert ? 0xF85149 : 0xF59E0B), LV_PART_INDICATOR);
+                  lv_obj_set_style_text_color(id(eng_stft_lbl), lv_color_hex(stft_alert ? 0xF85149 : 0xF0F6FC), 0);
+                  lv_obj_set_style_bg_color(id(bar_eng_ltft), lv_color_hex(ltft_alert ? 0xF85149 : 0xF59E0B), LV_PART_INDICATOR);
+                  lv_obj_set_style_text_color(id(eng_ltft_lbl), lv_color_hex(ltft_alert ? 0xF85149 : 0xF0F6FC), 0);
+
+                  if (id(eng_maf_gs) >= 0.0f) {
+                    float maf = id(eng_maf_gs);
+                    snprintf(buf, sizeof(buf), "%.1f", maf);
+                    lv_label_set_text(id(eng_map_lbl), buf);
+                    bool maf_warn = warm_idle && (maf < 1.8f || maf > 5.5f);
+                    lv_obj_set_style_border_color(id(eng_maf_card), lv_color_hex(maf_warn ? 0xF59E0B : 0x8B949E), 0);
+                    lv_obj_set_style_bg_color(id(eng_maf_card), lv_color_hex(maf_warn ? 0x261E10 : 0x161B22), 0);
+                    lv_obj_set_style_text_color(id(eng_map_lbl), lv_color_hex(maf_warn ? 0xF59E0B : 0xF0F6FC), 0);
+                  }
+                  if (id(eng_iat_c) > -50) {
+                    int iat = id(eng_iat_c);
+                    snprintf(buf, sizeof(buf), "%d", iat);
+                    lv_label_set_text(id(eng_iat_lbl), buf);
+                    int ext = id(temp_ext);
+                    bool iat_too_hot = (ext > -50) ? (iat > ext + 40) : (iat > 55);
+                    bool iat_too_cold = (ext > -50) ? (iat < ext - 6) : (iat < -15);
+                    uint32_t brd = iat_too_hot ? 0xF59E0B : (iat_too_cold ? 0x38BDF8 : 0x8B949E);
+                    uint32_t bg  = iat_too_hot ? 0x261E10 : (iat_too_cold ? 0x0C2D48 : 0x161B22);
+                    uint32_t txt = iat_too_hot ? 0xF59E0B : (iat_too_cold ? 0x38BDF8 : 0xF0F6FC);
+                    lv_obj_set_style_border_color(id(eng_iat_card), lv_color_hex(brd), 0);
+                    lv_obj_set_style_bg_color(id(eng_iat_card), lv_color_hex(bg), 0);
+                    lv_obj_set_style_text_color(id(eng_iat_lbl), lv_color_hex(txt), 0);
+                  }
+                  if (id(eng_tps_pct) >= 0) {
+                    int tps = id(eng_tps_pct);
+                    snprintf(buf, sizeof(buf), "%d", tps);
+                    lv_label_set_text(id(eng_tps_lbl), buf);
+                    bool tps_warn = warm_idle && (tps == 0 || tps > 6);
+                    lv_obj_set_style_border_color(id(eng_tps_card), lv_color_hex(tps_warn ? 0xF59E0B : 0x8B949E), 0);
+                    lv_obj_set_style_bg_color(id(eng_tps_card), lv_color_hex(tps_warn ? 0x261E10 : 0x161B22), 0);
+                    lv_obj_set_style_text_color(id(eng_tps_lbl), lv_color_hex(tps_warn ? 0xF59E0B : 0xF0F6FC), 0);
+                  }
+                }
+
+                // Passive CAN cards: updated continuously even while moving
+                float trq = id(eng_torque_nm);
+                int hp = (int)roundf((trq * (float)id(engine_rpm)) / 7023.5f);
+                if (hp < 0) hp = 0;
+                snprintf(buf, sizeof(buf), "%.0f Nm", trq);
+                lv_label_set_text(id(eng_trq_nm_lbl), buf);
+                snprintf(buf, sizeof(buf), "%d HP", hp);
+                lv_label_set_text(id(eng_hp_lbl), buf);
+
+                snprintf(buf, sizeof(buf), "%d %%", id(eng_alt_pct));
+                lv_label_set_text(id(eng_alt_pct_lbl), buf);
+                snprintf(buf, sizeof(buf), "%d W", id(eng_alt_watts));
+                lv_label_set_text(id(eng_alt_w_lbl), buf);
+
+canbus:
+  - id: !extend laguna_can
+    on_frame:
+      # OBD2 Mode 0x01 Responses - ID 0x7E8
+      - can_id: 0x7E8
+        then:
+          - lambda: |-
+              if (id(active_page) != 2) return;
+              id(eng_pid_ready) = true;
+              if (x.size() >= 4) {
+                char hex_buf[24];
+                snprintf(hex_buf, sizeof(hex_buf), "%02X %02X %02X %02X", x.at(0), x.at(1), x.at(2), x.at(3));
+                id(eng_last_rx_hex) = std::string(hex_buf);
+              }
+              if (x.size() >= 4 && x.at(1) == 0x41) {
+                uint8_t pid = x.at(2);
+                uint8_t a = x.at(3);
+                uint8_t b = (x.size() >= 5) ? x.at(4) : 0;
+                id(eng_obd_valid) = true;
+                if (pid == 0x0E) id(eng_ign_adv) = (a * 0.5f) - 64.0f;
+                else if (pid == 0x14) id(eng_o2_volt) = a * 0.005f;
+                else if (pid == 0x06) id(eng_stft_pct) = ((int)a - 128) * (100.0f / 128.0f);
+                else if (pid == 0x07) id(eng_ltft_pct) = ((int)a - 128) * (100.0f / 128.0f);
+                else if (pid == 0x10) {
+                  uint16_t raw_maf = ((uint16_t)a << 8) | b;
+                  id(eng_maf_gs) = raw_maf * 0.01f;
+                }
+                else if (pid == 0x0F) id(eng_iat_c) = (int)a - 40;
+                else if (pid == 0x11) id(eng_tps_pct) = (int)((a * 100.0f) / 255.0f + 0.5f);
+              }
+
+      # Passive Engine RPM & Mean Effective Torque - ID 0x186
+      - can_id: 0x186
+        then:
+          - lambda: |-
+              if (id(active_page) != 2) return;
+              id(last_can_rx) = millis();
+              int rpm = can_dbc::decode_engine_rpm(x);
+              if (rpm >= 0 && rpm <= 8000) id(engine_rpm) = rpm;
+              float trq = can_dbc::decode_mean_eff_torque_nm(x);
+              id(eng_torque_nm) = (trq < 0.0f) ? 0.0f : trq;
+
+      # Passive Alternator Load & Mechanical Power - ID 0x212
+      - can_id: 0x212
+        then:
+          - lambda: |-
+              if (id(active_page) != 2) return;
+              id(last_can_rx) = millis();
+              id(eng_alt_pct) = can_dbc::decode_alternator_load_pct(x);
+              id(eng_alt_watts) = can_dbc::decode_alternator_power_w(x);

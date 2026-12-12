@@ -1,0 +1,338 @@
+lvgl:
+  pages:
+    - id: body_page
+      bg_color: 0x0D1117
+      on_gesture:
+        - if:
+            condition:
+              lambda: 'return lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_LEFT;'
+            then:
+              - script.execute: nav_next_page
+        - if:
+            condition:
+              lambda: 'return lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_RIGHT;'
+            then:
+              - script.execute: nav_prev_page
+      widgets:
+        # ================= LEFT PANEL (x: 8, w: 210): TOP VIEW GRANDTOUR =================
+        - obj:
+            x: 8
+            y: 8
+            width: 210
+            height: 300
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "GRANDTOUR BODY"
+              # Main estate body shell (centered at x: 105, y: 156)
+              - obj:
+                  id: body_top_shell
+                  x: 59
+                  y: 34
+                  width: 92
+                  height: 232
+                  radius: 26
+                  bg_color: 0x1F2631
+                  border_width: 2
+                  border_color: 0x8B949E
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    # Windshield
+                    - obj:
+                        x: 11
+                        y: 48
+                        width: 66
+                        height: 32
+                        radius: 10
+                        bg_color: 0x0D1117
+                        border_width: 1
+                        border_color: 0x30363D
+                        scrollable: false
+                    # Roof & roof rails (Grandtour)
+                    - obj:
+                        x: 16
+                        y: 86
+                        width: 56
+                        height: 110
+                        radius: 6
+                        bg_color: 0x161B22
+                        border_width: 1
+                        border_color: 0x30363D
+                        scrollable: false
+                    - obj:
+                        x: 13
+                        y: 84
+                        width: 2
+                        height: 116
+                        bg_color: 0x8B949E
+                        border_width: 0
+                    - obj:
+                        x: 73
+                        y: 84
+                        width: 2
+                        height: 116
+                        bg_color: 0x8B949E
+                        border_width: 0
+                    # Rear windshield (standard estate tailgate glass)
+                    - obj:
+                        x: 15
+                        y: 200
+                        width: 58
+                        height: 20
+                        radius: 6
+                        bg_color: 0x0D1117
+                        border_width: 1
+                        border_color: 0x30363D
+                        scrollable: false
+
+              # Side Mirrors (blink yellow with turn signals)
+              - obj:
+                  id: body_mirror_l
+                  x: 45
+                  y: 88
+                  width: 14
+                  height: 9
+                  radius: 3
+                  bg_color: 0x1F2631
+                  border_width: 1
+                  border_color: 0x8B949E
+              - obj:
+                  id: body_mirror_r
+                  x: 151
+                  y: 88
+                  width: 14
+                  height: 9
+                  radius: 3
+                  bg_color: 0x1F2631
+                  border_width: 1
+                  border_color: 0x8B949E
+
+              # 4 Swing-out Doors (FL, FR, RL, RR) - muted grey-green when closed (0x3D5245)
+              - obj:
+                  id: body_door_fl
+                  x: 55
+                  y: 96
+                  width: 7
+                  height: 54
+                  radius: 3
+                  bg_color: 0x3D5245
+                  border_width: 0
+                  transform_pivot_x: 3
+                  transform_pivot_y: 0
+              - obj:
+                  id: body_door_fr
+                  x: 148
+                  y: 96
+                  width: 7
+                  height: 54
+                  radius: 3
+                  bg_color: 0x3D5245
+                  border_width: 0
+                  transform_pivot_x: 3
+                  transform_pivot_y: 0
+              - obj:
+                  id: body_door_rl
+                  x: 55
+                  y: 156
+                  width: 7
+                  height: 50
+                  radius: 3
+                  bg_color: 0x3D5245
+                  border_width: 0
+                  transform_pivot_x: 3
+                  transform_pivot_y: 0
+              - obj:
+                  id: body_door_rr
+                  x: 148
+                  y: 156
+                  width: 7
+                  height: 50
+                  radius: 3
+                  bg_color: 0x3D5245
+                  border_width: 0
+                  transform_pivot_x: 3
+                  transform_pivot_y: 0
+
+              # Tailgate bar
+              - obj:
+                  id: body_tailgate
+                  x: 73
+                  y: 263
+                  width: 64
+                  height: 6
+                  radius: 3
+                  bg_color: 0x3D5245
+                  border_width: 0
+
+              # 4 Rear Park Assist segments under rear bumper (shown when Reverse confirmed > 500ms)
+              - obj: {id: b_upa_rol, x: 56,  y: 272, width: 22, height: 7, radius: 2, bg_color: 0x242C38, bg_opa: COVER, border_width: 0, pad_all: 0, scrollable: false, scrollbar_mode: "OFF", hidden: true}
+              - obj: {id: b_upa_ril, x: 81,  y: 272, width: 22, height: 7, radius: 2, bg_color: 0x242C38, bg_opa: COVER, border_width: 0, pad_all: 0, scrollable: false, scrollbar_mode: "OFF", hidden: true}
+              - obj: {id: b_upa_rir, x: 106, y: 272, width: 22, height: 7, radius: 2, bg_color: 0x242C38, bg_opa: COVER, border_width: 0, pad_all: 0, scrollable: false, scrollbar_mode: "OFF", hidden: true}
+              - obj: {id: b_upa_ror, x: 131, y: 272, width: 22, height: 7, radius: 2, bg_color: 0x242C38, bg_opa: COVER, border_width: 0, pad_all: 0, scrollable: false, scrollbar_mode: "OFF", hidden: true}
+
+              - label:
+                  id: body_door_status_lbl
+                  align: BOTTOM_MID
+                  y: -6
+                  text_font: font_tiny
+                  text_color: 0x3FB950
+                  text: "ALL DOORS CLOSED"
+
+        # ================= RIGHT TOP PANEL (x: 224, y: 8, w: 248): FRONT VIEW LIGHTS =================
+        - obj:
+            x: 224
+            y: 8
+            width: 248
+            height: 146
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "FRONT LIGHTING"
+              # Compact windshield strip
+              - obj:
+                  x: 52
+                  y: 24
+                  width: 144
+                  height: 18
+                  radius: 6
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x30363D
+                  scrollable: false
+              # Wide front fascia (216x76) to maximize headlight & fog lamp visibility
+              - obj:
+                  x: 16
+                  y: 38
+                  width: 216
+                  height: 78
+                  radius: 18
+                  bg_color: 0x1F2631
+                  border_width: 2
+                  border_color: 0x8B949E
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    # Upper grille
+                    - obj:
+                        x: 74
+                        y: 16
+                        width: 64
+                        height: 14
+                        radius: 4
+                        bg_color: 0x0D1117
+                        border_width: 1
+                        border_color: 0x30363D
+                        scrollable: false
+                    # Lower bumper intake
+                    - obj:
+                        x: 56
+                        y: 48
+                        width: 100
+                        height: 14
+                        radius: 5
+                        bg_color: 0x0D1117
+                        border_width: 1
+                        border_color: 0x30363D
+                        scrollable: false
+              # Front Turn Signals (outer corners, 16x24)
+              - obj: {id: f_turn_l, x: 22, y: 48, width: 16, height: 24, radius: 4, bg_color: 0x242C38}
+              - obj: {id: f_turn_r, x: 210, y: 48, width: 16, height: 24, radius: 4, bg_color: 0x242C38}
+              # Position Lights (top inner eyebrows, 28x8)
+              - obj: {id: f_pos_l, x: 64, y: 47, width: 28, height: 8, radius: 3, bg_color: 0x242C38}
+              - obj: {id: f_pos_r, x: 156, y: 47, width: 28, height: 8, radius: 3, bg_color: 0x242C38}
+              # Low Beam Projectors (large 24x22)
+              - obj: {id: f_low_l, x: 40, y: 49, width: 24, height: 22, radius: 8, bg_color: 0x242C38}
+              - obj: {id: f_low_r, x: 184, y: 49, width: 24, height: 22, radius: 8, bg_color: 0x242C38}
+              # High Beam Reflectors (24x18)
+              - obj: {id: f_high_l, x: 66, y: 58, width: 24, height: 18, radius: 5, bg_color: 0x242C38}
+              - obj: {id: f_high_r, x: 158, y: 58, width: 24, height: 18, radius: 5, bg_color: 0x242C38}
+              # Front Fog Lights (lower bumper, 22x15)
+              - obj: {id: f_fog_l, x: 38, y: 88, width: 22, height: 15, radius: 6, bg_color: 0x242C38}
+              - obj: {id: f_fog_r, x: 188, y: 88, width: 22, height: 15, radius: 6, bg_color: 0x242C38}
+
+              - label:
+                  id: body_front_lights_lbl
+                  align: BOTTOM_MID
+                  y: -5
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "FRONT LIGHTS OFF"
+
+        # ================= RIGHT BOTTOM PANEL (x: 224, y: 162, w: 248): REAR VIEW LIGHTS =================
+        - obj:
+            x: 224
+            y: 162
+            width: 248
+            height: 146
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "REAR LIGHTING"
+              # Wide rear Grandtour tailgate silhouette (212x92)
+              - obj:
+                  x: 18
+                  y: 24
+                  width: 212
+                  height: 92
+                  radius: 16
+                  bg_color: 0x1F2631
+                  border_width: 2
+                  border_color: 0x8B949E
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    # Compact rear glass
+                    - obj:
+                        x: 22
+                        y: 10
+                        width: 164
+                        height: 22
+                        radius: 6
+                        bg_color: 0x0D1117
+                        border_width: 1
+                        border_color: 0x30363D
+                        scrollable: false
+              # 3rd High-Mount Brake Light (spoiler, 66x5)
+              - obj: {id: r_stop_mid, x: 91, y: 27, width: 66, height: 5, radius: 2, bg_color: 0x242C38}
+              # Tail / Brake Lights (large outer clusters, 46x22)
+              - obj: {id: r_tail_l, x: 24, y: 60, width: 46, height: 22, radius: 5, bg_color: 0x242C38}
+              - obj: {id: r_tail_r, x: 178, y: 60, width: 46, height: 22, radius: 5, bg_color: 0x242C38}
+              # Rear Turn Signals (28x11)
+              - obj: {id: r_turn_l, x: 28, y: 85, width: 28, height: 11, radius: 3, bg_color: 0x242C38}
+              - obj: {id: r_turn_r, x: 192, y: 85, width: 28, height: 11, radius: 3, bg_color: 0x242C38}
+              # Rear Fog Light (left inner, 24x16) & Reverse Light (right inner, 24x16)
+              - obj: {id: r_fog_l, x: 76, y: 66, width: 24, height: 16, radius: 4, bg_color: 0x242C38}
+              - obj: {id: r_rev_r, x: 148, y: 66, width: 24, height: 16, radius: 4, bg_color: 0x242C38}
+
+              - label:
+                  id: body_rear_lights_lbl
+                  align: BOTTOM_MID
+                  y: -5
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "REAR IDLE"

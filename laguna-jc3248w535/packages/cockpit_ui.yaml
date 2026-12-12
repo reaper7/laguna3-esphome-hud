@@ -1,0 +1,756 @@
+lvgl:
+  pages:
+    - id: main_page
+      bg_color: 0x0D1117
+      on_gesture:
+        - if:
+            condition:
+              lambda: 'return lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_LEFT;'
+            then:
+              - script.execute: nav_next_page
+        - if:
+            condition:
+              lambda: 'return lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_RIGHT;'
+            then:
+              - script.execute: nav_prev_page
+      widgets:
+        # ================= LEFT COLUMN: LIGHTS, BRAKES, A/C & ENGINE BARS =================
+        # Upper lighting row (y: 8): Low/Position lights (left) & High beam (right)
+        - obj:
+            id: pill_low
+            x: 8
+            y: 8
+            width: 44
+            height: 40
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_low
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0C4A"
+
+        - obj:
+            id: pill_high
+            x: 8
+            y: 56
+            width: 44
+            height: 40
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_high
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0C4C"
+
+        # Left upper-2 (y: 56): Combined Parking Brake (priority 1, default) & Foot Brake (priority 2)
+        - obj:
+            id: pill_brake
+            x: 58
+            y: 266
+            width: 44
+            height: 40
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_brake
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0D5F"
+
+        # Middle telemetry bars: Left = Throttle ('T'), Right = Engine Load ('L')
+        - obj:
+            x: 9
+            y: 103
+            width: 20
+            height: 17
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 4
+            pad_all: 0
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "T"
+
+        - obj:
+            x: 35
+            y: 103
+            width: 20
+            height: 17
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 4
+            pad_all: 0
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "L"
+
+        - bar:
+            id: bar_pedal_req
+            x: 9
+            y: 122
+            width: 20
+            height: 86
+            min_value: 0
+            max_value: 100
+            value: 0
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 4
+            indicator:
+              bg_color: 0x38BDF8
+              radius: 3
+
+        - bar:
+            id: bar_engine_load
+            x: 35
+            y: 122
+            width: 20
+            height: 86
+            min_value: 0
+            max_value: 100
+            value: 0
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 4
+            indicator:
+              bg_color: 0x3FB950
+              radius: 3
+
+        # Lower-upper row (y: 218): A/C Compressor Clutch engaged indicator (0x212)
+        - obj:
+            id: pill_ac_clutch
+            x: 302
+            y: 266
+            width: 44
+            height: 40
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_ac_clutch
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F1936"
+
+        # Lower lighting row (y: 266): Front fog (left) & Rear fog (right)
+        - obj:
+            id: pill_fog_front
+            x: 8
+            y: 218
+            width: 44
+            height: 40
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_fog_front
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0C4B"
+
+        - obj:
+            id: pill_fog_rear
+            x: 8
+            y: 266
+            width: 44
+            height: 40
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_fog_rear
+                  align: CENTER
+                  transform_rotation: 180
+                  transform_pivot_x: 13
+                  transform_pivot_y: 13
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0C4B"
+
+        # ================= CENTER: RPM METER & SPEED/GEAR DIAL (x: 64) =================
+        - meter:
+            id: rpm_meter
+            x: 64
+            y: 22
+            width: 276
+            height: 276
+            bg_color: 0x161B22
+            border_width: 2
+            border_color: 0x8B949E
+            pad_all: 8
+            text_font: font_small
+            text_color: 0xF0F6FC
+            indicator:
+              bg_opa: TRANSP
+            scales:
+              - range_from: 0
+                range_to: 7000
+                angle_range: 270
+                rotation: 135
+                ticks:
+                  count: 36
+                  length: 8
+                  width: 2
+                  color: 0x8B949E
+                  major:
+                    stride: 5
+                    length: 14
+                    width: 3
+                    color: 0xF0F6FC
+                    label_gap: 10
+                indicators:
+                  - arc:
+                      color: 0xF85149
+                      width: 6
+                      start_value: 6000
+                      end_value: 7000
+                  - line:
+                      id: rpm_needle
+                      width: 5
+                      color: 0xF85149
+                      length: 108
+                      value: 0
+            widgets:
+              - label:
+                  align: BOTTOM_MID
+                  x: -14
+                  y: -10
+                  width: 110
+                  text_align: RIGHT
+                  text_font: font_dot_rpm
+                  text_color: 0x242C38
+                  text: "8888"
+              - label:
+                  id: rpm_label
+                  align: BOTTOM_MID
+                  x: -14
+                  y: -10
+                  width: 110
+                  text_align: RIGHT
+                  text_font: font_dot_rpm
+                  text_color: 0x3FB950
+                  text: "0"
+
+        - obj:
+            id: center_speed_dial
+            x: 130
+            y: 88
+            width: 144
+            height: 144
+            radius: 72
+            bg_color: 0x0D1117
+            border_width: 2
+            border_color: 0x8B949E
+            pad_all: 0
+            on_click:
+              - lambda: 'id(active_page) = 99;'
+              - script.execute: update_nav_dots
+              - script.execute: sync_all_dropdowns
+              - lvgl.page.show: sniffer_page
+            widgets:
+              - label:
+                  align: CENTER
+                  x: 0
+                  y: -50
+                  width: 100
+                  text_align: CENTER
+                  text_font: font_small
+                  text_color: 0x8B949E
+                  text: "km/h"
+              - label:
+                  align: CENTER
+                  x: -10
+                  y: -14
+                  width: 124
+                  text_align: RIGHT
+                  text_font: font_lcd_speed
+                  text_color: 0x1F2937
+                  text: "888"
+              - label:
+                  id: speed_label
+                  align: CENTER
+                  x: -10
+                  y: -14
+                  width: 124
+                  text_align: RIGHT
+                  text_font: font_lcd_speed
+                  text_color: 0xF0F6FC
+                  text: "0"
+
+              # Gear icon (left, static 0x8B949E), centered gear digit (x: 0), and larger UP/DOWN arrows (right, x: 24)
+              - label:
+                  id: lbl_shift_gear
+                  align: CENTER
+                  x: -24
+                  y: 37
+                  text_font: font_tile_icons
+                  text_color: 0x8B949E
+                  text: "\U000F0F40"
+              - label:
+                  align: CENTER
+                  x: 0
+                  y: 38
+                  width: 34
+                  text_align: CENTER
+                  text_font: font_lcd_gear
+                  text_color: 0x1F2937
+                  text: "8"
+              - label:
+                  id: gear_label
+                  align: CENTER
+                  x: 0
+                  y: 38
+                  width: 34
+                  text_align: CENTER
+                  text_font: font_lcd_gear
+                  text_color: 0x8B949E
+                  text: "-"
+              - label:
+                  id: lbl_shift_up
+                  align: CENTER
+                  x: 24
+                  y: 27
+                  text_font: font_tile_icons
+                  text_color: 0x242C38
+                  text: "\U000F09C7"
+              - label:
+                  id: lbl_shift_down
+                  align: CENTER
+                  x: 24
+                  y: 47
+                  text_font: font_tile_icons
+                  text_color: 0x242C38
+                  text: "\U000F09BF"
+
+        # ================= POPUP REAR PARK ASSIST RADAR (x: 62, y: 52, w: 280, h: 210) =================
+        - obj:
+            id: park_radar_overlay
+            x: 62
+            y: 52
+            width: 280
+            height: 210
+            bg_color: 0x0D1117
+            bg_opa: COVER
+            border_width: 2
+            border_color: 0x38BDF8
+            radius: 12
+            pad_all: 8
+            hidden: true
+            clickable: false
+            scrollable: false
+            scrollbar_mode: "OFF"
+            widgets:
+              # Top header: Rear bumper bar & closest distance readout
+              - label:
+                  align: TOP_LEFT
+                  x: 2
+                  y: 2
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "REAR PARK ASSIST"
+              - label:
+                  id: radar_min_lbl
+                  align: TOP_RIGHT
+                  x: -2
+                  y: -2
+                  text_font: font_card_val
+                  text_color: 0x3FB950
+                  text: "--- cm"
+              # Subtle rear bumper bar (shifted down to y: 40 below 21cm readout)
+              - obj:
+                  x: 10
+                  y: 40
+                  width: 240
+                  height: 7
+                  radius: 3
+                  bg_color: 0x161B22
+                  bg_opa: COVER
+                  border_width: 1
+                  border_color: 0x484F58
+                  pad_all: 0
+                  scrollable: false
+                  scrollbar_mode: "OFF"
+
+              # 4 Sensor Columns (ROL | RIL | RIR | ROR) shifted down by 12px
+              # Column 1: ROL (x: 6..62)
+              - obj: {id: rad_rol_1, x: 10, y: 54,  width: 48, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_rol_2, x: 9,  y: 76,  width: 50, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_rol_3, x: 7,  y: 98,  width: 54, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_rol_4, x: 6,  y: 120, width: 56, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - label: {id: rad_rol_val, x: 6, y: 145, width: 56, text_align: CENTER, text_font: font_small, text_color: 0xF0F6FC, text: "---"}
+              - label: {x: 6, y: 169, width: 56, text_align: CENTER, text_font: font_tiny, text_color: 0x8B949E, text: "ROL"}
+
+              # Column 2: RIL (x: 70..126)
+              - obj: {id: rad_ril_1, x: 74, y: 54,  width: 48, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_ril_2, x: 73, y: 76,  width: 50, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_ril_3, x: 71, y: 98,  width: 54, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_ril_4, x: 70, y: 120, width: 56, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - label: {id: rad_ril_val, x: 70, y: 145, width: 56, text_align: CENTER, text_font: font_small, text_color: 0xF0F6FC, text: "---"}
+              - label: {x: 70, y: 169, width: 56, text_align: CENTER, text_font: font_tiny, text_color: 0x8B949E, text: "RIL"}
+
+              # Column 3: RIR (x: 134..190)
+              - obj: {id: rad_rir_1, x: 138, y: 54,  width: 48, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_rir_2, x: 137, y: 76,  width: 50, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_rir_3, x: 135, y: 98,  width: 54, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_rir_4, x: 134, y: 120, width: 56, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - label: {id: rad_rir_val, x: 134, y: 145, width: 56, text_align: CENTER, text_font: font_small, text_color: 0xF0F6FC, text: "---"}
+              - label: {x: 134, y: 169, width: 56, text_align: CENTER, text_font: font_tiny, text_color: 0x8B949E, text: "RIR"}
+
+              # Column 4: ROR (x: 198..254)
+              - obj: {id: rad_ror_1, x: 202, y: 54,  width: 48, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_ror_2, x: 201, y: 76,  width: 50, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_ror_3, x: 199, y: 98,  width: 54, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - obj: {id: rad_ror_4, x: 198, y: 120, width: 56, height: 18, radius: 4, bg_color: 0x161B22, bg_opa: COVER, border_width: 1, border_color: 0x30363D, pad_all: 0, scrollable: false, scrollbar_mode: "OFF"}
+              - label: {id: rad_ror_val, x: 198, y: 145, width: 56, text_align: CENTER, text_font: font_small, text_color: 0xF0F6FC, text: "---"}
+              - label: {x: 198, y: 169, width: 56, text_align: CENTER, text_font: font_tiny, text_color: 0x8B949E, text: "ROR"}
+
+        # Polish B-33 Speed Limit Sign (50 / 90) centered at x: 128, y: 242
+        - obj:
+            id: speed_limit_sign
+            x: 126
+            y: 241
+            width: 32
+            height: 32
+            radius: 16
+            bg_color: 0xFFFFFF
+            border_width: 4
+            border_color: 0xE11D48
+            pad_all: 0
+            hidden: true
+            clickable: false
+            widgets:
+              - label:
+                  id: speed_limit_sign_lbl
+                  align: CENTER
+                  text_font: font_sign
+                  text_color: 0x0D1117
+                  text: "50"
+
+        # Right upper (y: 8): Combined Open Doors (priority 1, default) & Unfastened Seatbelt (priority 2)
+        - obj:
+            id: pill_doors
+            x: 58
+            y: 8
+            width: 44
+            height: 40
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_doors
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0B6B"
+
+        # Right lower (y: 266): Cruise Control / Speed Limiter status
+        - obj:
+            id: pill_cruise
+            x: 302
+            y: 8
+            width: 44
+            height: 40
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_cruise
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0D60"
+
+        # ================= RIGHT COLUMN: TELEMETRY CARDS (x: 352) =================
+        - obj:
+            id: ext_temp_card
+            x: 352
+            y: 8
+            width: 124
+            height: 70
+            bg_color: 0x161B22
+            border_width: 2
+            border_color: 0x8B949E
+            radius: 10
+            pad_all: 0
+            widgets:
+              - label:
+                  id: ext_temp_title
+                  align: TOP_MID
+                  y: 3
+                  text_font: font_small
+                  text_color: 0x8B949E
+                  text: "OUTSIDE"
+              - label:
+                  id: ext_icon_label
+                  align: LEFT_MID
+                  x: 6
+                  y: 2
+                  text_font: font_tile_icons
+                  text_color: 0x484F58
+                  text: "\U000F0F29"
+              - label:
+                  id: ext_temp_label
+                  align: CENTER
+                  x: 10
+                  y: 3
+                  text_font: font_card_val
+                  text_color: 0xF0F6FC
+                  text: "-- °C"
+              - label:
+                  id: ice_warn_label
+                  align: BOTTOM_MID
+                  y: -2
+                  text_font: font_tiny
+                  text_color: 0x38BDF8
+                  text: ""
+
+        - obj:
+            id: coolant_temp_card
+            x: 352
+            y: 84
+            width: 124
+            height: 70
+            bg_color: 0x161B22
+            border_width: 2
+            border_color: 0x8B949E
+            radius: 10
+            pad_all: 0
+            widgets:
+              - label:
+                  id: coolant_temp_title
+                  align: TOP_MID
+                  y: 3
+                  text_font: font_small
+                  text_color: 0x8B949E
+                  text: "COOLANT"
+              - label:
+                  id: coolant_icon_label
+                  align: LEFT_MID
+                  x: 6
+                  y: 2
+                  text_font: font_tile_icons
+                  text_color: 0x484F58
+                  text: "\U000F0E01"
+              - label:
+                  id: coolant_temp_label
+                  align: CENTER
+                  x: 10
+                  y: 3
+                  text_font: font_card_val
+                  text_color: 0xF0F6FC
+                  text: "-- °C"
+              - label:
+                  id: coolant_warn_label
+                  align: BOTTOM_MID
+                  y: -2
+                  text_font: font_tiny
+                  text_color: 0xF85149
+                  text: ""
+
+        - obj:
+            id: batt_card
+            x: 352
+            y: 160
+            width: 124
+            height: 70
+            bg_color: 0x161B22
+            border_width: 2
+            border_color: 0x8B949E
+            radius: 10
+            pad_all: 0
+            widgets:
+              - label:
+                  id: batt_title
+                  align: TOP_MID
+                  y: 3
+                  text_font: font_small
+                  text_color: 0x8B949E
+                  text: "BATTERY"
+              - label:
+                  id: batt_icon_label
+                  align: LEFT_MID
+                  x: 6
+                  y: 2
+                  text_font: font_tile_icons
+                  text_color: 0x484F58
+                  text: "\U000F0083"
+              - label:
+                  id: batt_label
+                  align: CENTER
+                  x: 10
+                  y: 3
+                  text_font: font_card_val
+                  text_color: 0xF0F6FC
+                  text: "--.- V"
+              - label:
+                  id: batt_warn_label
+                  align: BOTTOM_MID
+                  y: -2
+                  text_font: font_tiny
+                  text_color: 0xF85149
+                  text: ""
+
+        - obj:
+            id: fuel_card
+            x: 352
+            y: 236
+            width: 124
+            height: 70
+            bg_color: 0x161B22
+            border_width: 2
+            border_color: 0x8B949E
+            radius: 10
+            pad_all: 0
+            on_click:
+              - lambda: |-
+                  id(fuel_tile_mode) = (id(fuel_tile_mode) + 1) % 4;
+            widgets:
+              - label:
+                  id: fuel_title
+                  align: TOP_MID
+                  y: 3
+                  text_font: font_small
+                  text_color: 0x8B949E
+                  text: "FUEL"
+              - label:
+                  id: fuel_icon_label
+                  align: LEFT_MID
+                  x: 6
+                  y: 2
+                  text_font: font_tile_icons
+                  text_color: 0x484F58
+                  text: "\U000F0298"
+              - label:
+                  id: fuel_label
+                  align: CENTER
+                  x: 10
+                  y: 3
+                  text_font: font_card_val
+                  text_color: 0xF0F6FC
+                  text: "-- L"
+              - label:
+                  id: fuel_warn_label
+                  align: BOTTOM_MID
+                  y: -2
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: ""
+
+        # ================= ECU DTC MODAL MSGBOX OVERLAY =================
+        - obj:
+            id: dtc_msgbox_overlay
+            width: 100%
+            height: 100%
+            bg_color: 0x000000
+            bg_opa: 75%
+            border_width: 0
+            hidden: true
+            widgets:
+              - obj:
+                  width: 390
+                  height: 196
+                  align: CENTER
+                  bg_color: 0x161B22
+                  border_width: 2
+                  border_color: 0xF85149
+                  radius: 12
+                  pad_all: 12
+                  widgets:
+                    - label:
+                        id: dtc_msgbox_title
+                        align: TOP_MID
+                        y: 0
+                        text_font: font_small
+                        text_color: 0xF85149
+                        text: "ECU FAULT DETECTED"
+                    - label:
+                        id: dtc_msgbox_body
+                        align: TOP_MID
+                        y: 26
+                        width: 358
+                        text_align: CENTER
+                        text_font: font_small
+                        text_color: 0xF0F6FC
+                        text: "P0000 - Unknown Fault"
+                    - button:
+                        id: btn_dtc_ignore
+                        x: 14
+                        y: 128
+                        width: 158
+                        height: 40
+                        bg_color: 0x21262D
+                        border_width: 2
+                        border_color: 0x8B949E
+                        radius: 8
+                        on_click:
+                          - lambda: 'id(dtc_ignored) = true;'
+                          - lvgl.widget.hide: dtc_msgbox_overlay
+                        widgets:
+                          - label:
+                              align: CENTER
+                              text_font: font_small
+                              text_color: 0xF0F6FC
+                              text: "IGNORE ERR"
+                    - button:
+                        id: btn_dtc_clean
+                        x: 192
+                        y: 128
+                        width: 158
+                        height: 40
+                        bg_color: 0x3B0D11
+                        border_width: 2
+                        border_color: 0xF85149
+                        radius: 8
+                        on_click:
+                          - script.execute: clear_dtc_uds
+                        widgets:
+                          - label:
+                              align: CENTER
+                              text_font: font_small
+                              text_color: 0xFCA5A5
+                              text: "CLEAN ERR"
+

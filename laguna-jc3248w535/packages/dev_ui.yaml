@@ -1,0 +1,157 @@
+lvgl:
+  pages:
+    - id: dev_page
+      bg_color: 0x0D1117
+      widgets:
+        # ================= TOP BAR: TEST TITLE & WIFI TOGGLE =================
+        - obj:
+            x: 4
+            y: 4
+            width: 472
+            height: 32
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x30363D
+            radius: 6
+            pad_all: 0
+            widgets:
+              - label:
+                  id: dev_title_lbl
+                  align: LEFT_MID
+                  x: 8
+                  text_font: font_small
+                  text_color: 0x38BDF8
+                  text: "DEV [1/6]"
+              - button:
+                  id: btn_dev_wifi
+                  align: RIGHT_MID
+                  x: -4
+                  width: 102
+                  height: 24
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x8B949E
+                  radius: 5
+                  on_click:
+                    - script.execute: dev_toggle_wifi
+                  widgets:
+                    - label:
+                        id: lbl_dev_wifi
+                        align: CENTER
+                        text_font: font_tiny
+                        text_color: 0x8B949E
+                        text: "WIFI: OFF"
+
+        # ================= MAIN BLACK CONSOLE OUTPUT (SCROLLABLE) =================
+        - obj:
+            id: dev_console_box
+            x: 4
+            y: 40
+            width: 472
+            height: 230
+            bg_color: 0x000000
+            border_width: 1
+            border_color: 0x30363D
+            radius: 6
+            pad_all: 10
+            scrollable: true
+            scroll_dir: VER
+            widgets:
+              - label:
+                  id: dev_status_badge
+                  align: TOP_RIGHT
+                  x: 0
+                  y: 0
+                  text_font: font_tiny
+                  text_color: 0xF59E0B
+                  text: "READY"
+              - label:
+                  id: dev_console_lbl
+                  x: 0
+                  y: 18
+                  width: 444
+                  text_font: font_small
+                  text_color: 0xE6EDF3
+                  text: "Initializing dev console..."
+
+        # ================= BOTTOM 4-BUTTON BAR (MATCHING SNIFFER_PAGE) =================
+        - button:
+            id: btn_dev_back
+            x: 4
+            y: 274
+            width: 118
+            height: 36
+            bg_color: 0x1F6FEB
+            border_width: 1
+            border_color: 0x38BDF8
+            radius: 6
+            on_click:
+              - lambda: |-
+                  id(active_page) = 99;
+                  id(dev_running) = false;
+              - lvgl.page.show: sniffer_page
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_small
+                  text_color: 0xFFFFFF
+                  text: "< SNIFFER"
+
+        - button:
+            id: btn_dev_run
+            x: 128
+            y: 274
+            width: 118
+            height: 36
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x38BDF8
+            radius: 6
+            on_click:
+              - script.execute: dev_run_current
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_small
+                  text_color: 0x38BDF8
+                  text: "RUN / RETRY"
+
+        - button:
+            id: btn_dev_next
+            x: 252
+            y: 274
+            width: 118
+            height: 36
+            bg_color: 0x261E10
+            border_width: 1
+            border_color: 0xD29922
+            radius: 6
+            on_click:
+              - lambda: |-
+                  id(dev_test_idx) = (id(dev_test_idx) + 1) % 6;
+              - script.execute: dev_init_test
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_small
+                  text_color: 0xF59E0B
+                  text: "NEXT / SKIP"
+
+        - button:
+            id: btn_dev_confirm
+            x: 376
+            y: 274
+            width: 100
+            height: 36
+            bg_color: 0x132E1C
+            border_width: 1
+            border_color: 0x3FB950
+            radius: 6
+            on_click:
+              - script.execute: dev_confirm_operator
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_small
+                  text_color: 0x3FB950
+                  text: "CONFIRM OK"

@@ -1,0 +1,395 @@
+lvgl:
+  pages:
+    - id: engine_page
+      bg_color: 0x0D1117
+      on_gesture:
+        - if:
+            condition:
+              lambda: 'return lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_LEFT;'
+            then:
+              - script.execute: nav_next_page
+        - if:
+            condition:
+              lambda: 'return lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_RIGHT;'
+            then:
+              - script.execute: nav_prev_page
+      widgets:
+        # ================= ZONE 1: TOP STATUS HEADER (y: 6, h: 26) =================
+        - obj:
+            x: 8
+            y: 6
+            width: 464
+            height: 26
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 6
+            pad_all: 0
+            widgets:
+              - label:
+                  align: LEFT_MID
+                  x: 8
+                  text_font: font_small
+                  text_color: 0x8B949E
+                  text: "ENGINE & OBD2 LIVE"
+              - led:
+                  id: eng_obd_led
+                  x: 312
+                  y: 6
+                  width: 12
+                  height: 12
+                  color: 0x484F58
+                  brightness: 255
+              - label:
+                  id: eng_obd_status_lbl
+                  align: RIGHT_MID
+                  x: -8
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "WAIT STANDSTILL"
+
+        # ================= ZONE 2: LEFT COLUMN CHARTS (x: 8, w: 228) =================
+        # Chart 1: Ignition Timing Advance (OBD2 01 0E: -10..+50 deg)
+        - obj:
+            id: eng_ign_card
+            x: 8
+            y: 38
+            width: 228
+            height: 132
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_LEFT
+                  x: 8
+                  y: 5
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "IGNITION ADVANCE"
+              - label:
+                  id: eng_ign_val_lbl
+                  align: TOP_RIGHT
+                  x: -8
+                  y: 2
+                  text_font: font_sign
+                  text_color: 0x38BDF8
+                  text: "--.- °"
+              - obj:
+                  id: eng_ign_chart_box
+                  x: 6
+                  y: 28
+                  width: 216
+                  height: 98
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    # Subtle out-of-spec zones (> +25 deg top & < 0 deg bottom)
+                    - obj: {x: 0, y: 0, width: 214, height: 37, radius: 0, bg_color: 0x1E1316, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+                    - obj: {x: 0, y: 81, width: 214, height: 15, radius: 0, bg_color: 0x1E1316, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+
+        # Chart 2: Upstream O2 Sensor (OBD2 01 14: 0.00..1.00 V)
+        - obj:
+            id: eng_o2_card
+            x: 8
+            y: 176
+            width: 228
+            height: 132
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: eng_o2_title_lbl
+                  align: TOP_LEFT
+                  x: 8
+                  y: 5
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "O2 SENSOR B1S1"
+              - label:
+                  id: eng_o2_val_lbl
+                  align: TOP_RIGHT
+                  x: -8
+                  y: 2
+                  text_font: font_sign
+                  text_color: 0x3FB950
+                  text: "-.-- V"
+              - obj:
+                  id: eng_o2_chart_box
+                  x: 6
+                  y: 28
+                  width: 216
+                  height: 98
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    # Subtle out-of-spec zones (>0.85V & <0.10V) + 0.45V stoichiometric line
+                    - obj: {x: 0, y: 0, width: 214, height: 16, radius: 0, bg_color: 0x1E1316, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+                    - obj: {x: 0, y: 52, width: 214, height: 1, radius: 0, bg_color: 0x21262D, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+                    - obj: {x: 0, y: 83, width: 214, height: 13, radius: 0, bg_color: 0x1E1316, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+
+        # ================= ZONE 3: RIGHT COLUMN CARDS (x: 242, w: 230) =================
+        # Card 1: Short-Term & Long-Term Fuel Trims (OBD2 01 06 & 01 07)
+        - obj:
+            x: 242
+            y: 38
+            width: 230
+            height: 96
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_LEFT
+                  x: 8
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "FUEL TRIMS (STFT / LTFT)"
+              - label:
+                  align: TOP_LEFT
+                  x: 8
+                  y: 31
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "STFT"
+              - bar:
+                  id: bar_eng_stft
+                  x: 44
+                  y: 32
+                  width: 100
+                  height: 12
+                  min_value: -25
+                  max_value: 25
+                  value: 0
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 3
+                  widgets:
+                    - obj: {x: 0, y: 0, width: 30, height: 10, radius: 0, bg_color: 0x241417, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+                    - obj: {x: 68, y: 0, width: 30, height: 10, radius: 0, bg_color: 0x241417, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+                  indicator:
+                    bg_color: 0xF59E0B
+                    radius: 2
+              - label:
+                  id: eng_stft_lbl
+                  align: TOP_RIGHT
+                  x: -6
+                  y: 25
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "--.-%"
+              - label:
+                  align: TOP_LEFT
+                  x: 8
+                  y: 65
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "LTFT"
+              - bar:
+                  id: bar_eng_ltft
+                  x: 44
+                  y: 66
+                  width: 100
+                  height: 12
+                  min_value: -25
+                  max_value: 25
+                  value: 0
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 3
+                  widgets:
+                    - obj: {x: 0, y: 0, width: 30, height: 10, radius: 0, bg_color: 0x241417, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+                    - obj: {x: 68, y: 0, width: 30, height: 10, radius: 0, bg_color: 0x241417, bg_opa: COVER, border_width: 0, scrollbar_mode: "OFF"}
+                  indicator:
+                    bg_color: 0xF59E0B
+                    radius: 2
+              - label:
+                  id: eng_ltft_lbl
+                  align: TOP_RIGHT
+                  x: -6
+                  y: 59
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "--.-%"
+
+        # Card 2: 3 Mini Sensor Tiles (MAF, IAT, TPS)
+        - obj:
+            id: eng_maf_card
+            x: 242
+            y: 140
+            width: 73
+            height: 82
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  id: eng_map_title_lbl
+                  align: TOP_MID
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "MAF"
+              - label:
+                  id: eng_map_lbl
+                  align: CENTER
+                  y: 2
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "---"
+              - label:
+                  id: eng_map_unit_lbl
+                  align: BOTTOM_MID
+                  y: -4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "g/s"
+
+        - obj:
+            id: eng_iat_card
+            x: 320
+            y: 140
+            width: 73
+            height: 82
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "IAT"
+              - label:
+                  id: eng_iat_lbl
+                  align: CENTER
+                  y: 2
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "--"
+              - label:
+                  align: BOTTOM_MID
+                  y: -4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "°C"
+
+        - obj:
+            id: eng_tps_card
+            x: 398
+            y: 140
+            width: 74
+            height: 82
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "TPS"
+              - label:
+                  id: eng_tps_lbl
+                  align: CENTER
+                  y: 2
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "--"
+              - label:
+                  align: BOTTOM_MID
+                  y: -4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "%"
+
+        # Card 3: Passive CAN Engine Torque / Power (0x186) & Alternator Load (0x6F8)
+        - obj:
+            x: 242
+            y: 228
+            width: 112
+            height: 80
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 3
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "TORQUE"
+              - label:
+                  id: eng_trq_nm_lbl
+                  align: CENTER
+                  y: -2
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "0 Nm"
+              - label:
+                  id: eng_hp_lbl
+                  align: BOTTOM_MID
+                  y: -3
+                  text_font: font_sign
+                  text_color: 0x38BDF8
+                  text: "0 HP"
+
+        - obj:
+            x: 360
+            y: 228
+            width: 112
+            height: 80
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 3
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "ALTERNATOR"
+              - label:
+                  id: eng_alt_pct_lbl
+                  align: CENTER
+                  y: -2
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "0 %"
+              - label:
+                  id: eng_alt_w_lbl
+                  align: BOTTOM_MID
+                  y: -3
+                  text_font: font_sign
+                  text_color: 0xF59E0B
+                  text: "0 W"

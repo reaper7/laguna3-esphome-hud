@@ -1,0 +1,803 @@
+interval:
+  # Fast 30 Hz UI update for RPM needle, speed, engine load bars, gear, and fast indicators (zero heap allocations)
+  - interval: 33ms
+    then:
+      - if:
+          condition:
+            lambda: |-
+              if (id(boot_sweep_active) && (id(engine_rpm) > 0 || id(vehicle_speed) > 0)) {
+                id(boot_sweep_active) = false;
+              }
+              return id(active_page) == 0 && !id(boot_sweep_active);
+          then:
+            - lambda: |-
+                static float smooth_rpm = 0.0f;
+                static int last_needle_val = -1;
+                int raw_rpm = id(engine_rpm);
+                if (raw_rpm <= 0) {
+                  smooth_rpm = 0.0f;
+                } else {
+                  if (smooth_rpm <= 0.0f) smooth_rpm = (float)raw_rpm;
+                  smooth_rpm = (0.25f * (float)raw_rpm) + (0.75f * smooth_rpm);
+                }
+                int needle_val = (int)(smooth_rpm + 0.5f);
+                if (needle_val != last_needle_val) {
+                  last_needle_val = needle_val;
+                  id(rpm_needle)->set_value(needle_val);
+                }
+
+                static float smooth_disp_rpm = 0.0f;
+                static int displayed_rpm = 0;
+                static int last_shown_rpm = -1;
+                static int last_rpm_zone = -1;
+
+                if (raw_rpm <= 0) {
+                  smooth_disp_rpm = 0.0f;
+                  displayed_rpm = 0;
+                } else {
+                  if (smooth_disp_rpm <= 0.0f) smooth_disp_rpm = (float)raw_rpm;
+                  smooth_disp_rpm = (0.25f * (float)raw_rpm) + (0.75f * smooth_disp_rpm);
+                  int diff_from_raw = abs(raw_rpm - (int)(smooth_disp_rpm + 0.5f));
+                  int step = (raw_rpm < 1200 && diff_from_raw < 40) ? 5 : 10;
+                  int quantized = ((int)(smooth_disp_rpm + (step * 0.5f)) / step) * step;
+                  if (abs(quantized - displayed_rpm) >= step) {
+                    displayed_rpm = quantized;
+                  }
+                }
+
+                if (displayed_rpm != last_shown_rpm) {
+                  last_shown_rpm = displayed_rpm;
+                  char buf[8];
+                  snprintf(buf, sizeof(buf), "%d", displayed_rpm);
+                  lv_label_set_text(id(rpm_label), buf);
+                }
+
+                int zone = (displayed_rpm >= 6000) ? 2 : (displayed_rpm >= 4500 ? 1 : 0);
+                if (zone != last_rpm_zone) {
+                  last_rpm_zone = zone;
+                  uint32_t col = (zone == 2) ? 0xF85149 : ((zone == 1) ? 0xF59E0B : 0x3FB950);
+                  lv_obj_set_style_text_color(id(rpm_label), lv_color_hex(col), 0);
+                }
+
+                static int last_shown_spd = -1;
+                static int last_spd_zone = -1;
+                static uint8_t last_epoch_spd = 0xFF;
+                if (id(ui_refresh_epoch) != last_epoch_spd) {
+                  last_epoch_spd = id(ui_refresh_epoch);
+                  last_shown_spd = -1;
+                  last_spd_zone = -1;
+                }
+                int spd = id(vehicle_speed);
+                if (spd != last_shown_spd) {
+                  last_shown_spd = spd;
+                  char sbuf[8];
+                  snprintf(sbuf, sizeof(sbuf), "%d", spd);
+                  lv_label_set_text(id(speed_label), sbuf);
+                }
+
+                int spd_zone = (spd >= 50 && spd <= 59) ? 1 : ((spd >= 90 && spd <= 99) ? 2 : 0);
+                if (spd_zone != last_spd_zone) {
+                  last_spd_zone = spd_zone;
+                  uint32_t col = (spd_zone == 1) ? 0xE3B341 : ((spd_zone == 2) ? 0x79C0FF : 0xF0F6FC);
+                  lv_obj_set_style_text_color(id(speed_label), lv_color_hex(col), 0);
+                  if (spd_zone == 1) {
+                    lv_label_set_text(id(speed_limit_sign_lbl), "50");
+                    lv_obj_set_hidden(id(speed_limit_sign), false);
+                  } else if (spd_zone == 2) {
+                    lv_label_set_text(id(speed_limit_sign_lbl), "90");
+                    lv_obj_set_hidden(id(speed_limit_sign), false);
+                  } else {
+                    lv_obj_set_hidden(id(speed_limit_sign), true);
+                  }
+                }
+
+                static int last_pedal = -1;
+                static int last_load = -1;
+                static int last_load_zone = -1;
+                int ped = id(pedal_req_pct);
+                if (ped != last_pedal) {
+                  last_pedal = ped;
+                  lv_bar_set_value(id(bar_pedal_req), ped, LV_ANIM_OFF);
+                }
+                int ld = id(engine_load_pct);
+                if (ld != last_load) {
+                  last_load = ld;
+                  lv_bar_set_value(id(bar_engine_load), ld, LV_ANIM_OFF);
+                }
+                int lzone = (ld >= 90) ? 2 : (ld >= 75 ? 1 : 0);
+                if (lzone != last_load_zone) {
+                  last_load_zone = lzone;
+                  uint32_t col = (lzone == 2) ? 0xF85149 : ((lzone == 1) ? 0xF59E0B : 0x3FB950);
+                  lv_obj_set_style_bg_color(id(bar_engine_load), lv_color_hex(col), LV_PART_INDICATOR);
+                }
+
+                static int last_gear = -99;
+                int g = (int)id(sensor_current_gear).state;
+                if (g != last_gear) {
+                  last_gear = g;
+                  if (g == -1) {
+                    lv_label_set_text(id(gear_label), "r");
+                    lv_obj_set_style_text_color(id(gear_label), lv_color_hex(0xF59E0B), 0);
+                  } else if (g == 0) {
+                    lv_label_set_text(id(gear_label), "n");
+                    lv_obj_set_style_text_color(id(gear_label), lv_color_hex(0x8B949E), 0);
+                  } else if (g >= 1 && g <= 6) {
+                    char buf[4];
+                    snprintf(buf, sizeof(buf), "%d", g);
+                    lv_label_set_text(id(gear_label), buf);
+                    lv_obj_set_style_text_color(id(gear_label), lv_color_hex(0x38BDF8), 0);
+                  } else {
+                    lv_label_set_text(id(gear_label), "-");
+                    lv_obj_set_style_text_color(id(gear_label), lv_color_hex(0x8B949E), 0);
+                  }
+                }
+
+  # Fast 10 Hz UI update for lights, A/C clutch, cruise control, and FreeShift arrows (moved out of CAN IRQ)
+  - interval: 100ms
+    then:
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 0;'
+          then:
+            - lambda: |-
+                static uint8_t last_epoch_100 = 0xFF;
+                bool force_100 = (id(ui_refresh_epoch) != last_epoch_100);
+                if (force_100) last_epoch_100 = id(ui_refresh_epoch);
+
+                static uint8_t last_lights_mask = 0xFF;
+                static uint8_t lights_blink_ticks = 0;
+                static bool lights_blink_on = false;
+
+                bool missing_req_lights = (id(vehicle_speed) > 0) && !id(light_low) && !id(light_high);
+                if (missing_req_lights) {
+                  lights_blink_ticks++;
+                  if (lights_blink_ticks >= 10) {
+                    lights_blink_ticks = 0;
+                    lights_blink_on = !lights_blink_on;
+                  }
+                } else {
+                  lights_blink_ticks = 0;
+                  lights_blink_on = false;
+                }
+
+                uint8_t cur_lights = (id(light_pos_only) ? 0x20 : 0) |
+                                     (id(light_low) ? 0x02 : 0) |
+                                     (id(light_high) ? 0x01 : 0) |
+                                     (id(light_fog_front) ? 0x08 : 0) |
+                                     (id(light_fog_rear) ? 0x10 : 0) |
+                                     (lights_blink_on ? 0x40 : 0);
+
+                if (cur_lights != last_lights_mask || force_100) {
+                  last_lights_mask = cur_lights;
+                  bool effective_low = id(light_low) && !id(light_high);
+                  bool pos_only = id(light_pos_only) || (id(light_low) && id(light_high));
+                  const char* low_glyph = (!effective_low && pos_only) ? "\xF3\xB0\xB5\xA3" : "\xF3\xB0\xB1\x8A";
+                  uint32_t low_brd = effective_low ? 0x3FB950 : (lights_blink_on ? 0x3FB950 : (pos_only ? 0x9E7B2F : 0x8B949E));
+
+                  lv_label_set_text(id(lbl_low), low_glyph);
+                  lv_obj_set_style_bg_color(id(pill_low), lv_color_hex(effective_low ? 0x132E1C : (pos_only ? 0x261E10 : 0x161B22)), 0);
+                  lv_obj_set_style_border_color(id(pill_low), lv_color_hex(low_brd), 0);
+                  lv_obj_set_style_text_color(id(lbl_low), lv_color_hex(effective_low ? 0x3FB950 : (pos_only ? 0xD29922 : 0x484F58)), 0);
+
+                  lv_obj_set_style_bg_color(id(pill_high), lv_color_hex(id(light_high) ? 0x0C2D48 : 0x161B22), 0);
+                  lv_obj_set_style_border_color(id(pill_high), lv_color_hex(id(light_high) ? 0x38BDF8 : 0x8B949E), 0);
+                  lv_obj_set_style_text_color(id(lbl_high), lv_color_hex(id(light_high) ? 0x38BDF8 : 0x484F58), 0);
+
+                  lv_obj_set_style_bg_color(id(pill_fog_front), lv_color_hex(id(light_fog_front) ? 0x132E1C : 0x161B22), 0);
+                  lv_obj_set_style_border_color(id(pill_fog_front), lv_color_hex(id(light_fog_front) ? 0x3FB950 : 0x8B949E), 0);
+                  lv_obj_set_style_text_color(id(lbl_fog_front), lv_color_hex(id(light_fog_front) ? 0x3FB950 : 0x484F58), 0);
+
+                  lv_obj_set_style_bg_color(id(pill_fog_rear), lv_color_hex(id(light_fog_rear) ? 0x2E1F05 : 0x161B22), 0);
+                  lv_obj_set_style_border_color(id(pill_fog_rear), lv_color_hex(id(light_fog_rear) ? 0xF59E0B : 0x8B949E), 0);
+                  lv_obj_set_style_text_color(id(lbl_fog_rear), lv_color_hex(id(light_fog_rear) ? 0xF59E0B : 0x484F58), 0);
+                }
+
+                static int last_ac = -1;
+                int ac_state = id(ac_clutch_on) ? 1 : 0;
+                if (ac_state != last_ac || force_100) {
+                  last_ac = ac_state;
+                  bool ac_on = (ac_state == 1);
+                  lv_obj_set_style_bg_color(id(pill_ac_clutch), lv_color_hex(ac_on ? 0x0C2D48 : 0x161B22), 0);
+                  lv_obj_set_style_border_color(id(pill_ac_clutch), lv_color_hex(ac_on ? 0x38BDF8 : 0x8B949E), 0);
+                  lv_obj_set_style_text_color(id(lbl_ac_clutch), lv_color_hex(ac_on ? 0x38BDF8 : 0x484F58), 0);
+                }
+
+                static int last_cc = -1;
+                int cc = id(cruise_state_raw);
+                if (cc != last_cc || force_100) {
+                  last_cc = cc;
+                  uint32_t bg = 0x161B22, brd = 0x8B949E, txt = 0x484F58;
+                  const char* glyph = "\xF3\xB0\xB5\xA0";
+                  if (cc == 4) { bg = 0x132E1C; brd = 0x3FB950; txt = 0x3FB950; }
+                  else if (cc == 5) { bg = 0x0F2116; brd = 0x2EA043; txt = 0x2EA043; }
+                  else if (cc == 6) { bg = 0x3B0D11; brd = 0xF85149; txt = 0xF85149; }
+                  else if (cc == 1) { bg = 0x2E1F05; brd = 0xF59E0B; txt = 0xF59E0B; glyph = "\xF3\xB1\xA4\x8E"; }
+                  else if (cc == 2) { bg = 0x261E10; brd = 0x9E7B2F; txt = 0xD29922; glyph = "\xF3\xB1\xA4\x8E"; }
+                  else if (cc == 3) { bg = 0x3B0D11; brd = 0xF85149; txt = 0xF85149; glyph = "\xF3\xB1\xA4\x8E"; }
+                  lv_label_set_text(id(lbl_cruise), glyph);
+                  lv_obj_set_style_bg_color(id(pill_cruise), lv_color_hex(bg), 0);
+                  lv_obj_set_style_border_color(id(pill_cruise), lv_color_hex(brd), 0);
+                  lv_obj_set_style_text_color(id(lbl_cruise), lv_color_hex(txt), 0);
+                }
+
+                static int last_shift = -1;
+                int fs = id(freeshift_dir);
+                if (fs != last_shift || force_100) {
+                  last_shift = fs;
+                  lv_obj_set_style_text_color(id(lbl_shift_up), lv_color_hex((fs == 1) ? 0x3FB950 : 0x242C38), 0);
+                  lv_obj_set_style_text_color(id(lbl_shift_down), lv_color_hex((fs == 2) ? 0xF59E0B : 0x242C38), 0);
+                }
+
+  # Rear Park Assist UPA poller & UI renderer (active ONLY after Reverse held >= 600ms)
+  - interval: 200ms
+    then:
+      - lambda: |-
+          static uint8_t rev_hold_ticks = 0;
+          if (id(gear_reverse)) {
+            if (rev_hold_ticks < 3) rev_hold_ticks++;
+            if (rev_hold_ticks >= 3) id(upa_rev_confirmed) = true;
+          } else {
+            rev_hold_ticks = 0;
+            id(upa_rev_confirmed) = false;
+          }
+
+          bool active = id(upa_rev_confirmed) && (id(active_page) == 0 || id(active_page) == 3);
+          if (!active) {
+            if (id(active_page) == 0) lv_obj_set_hidden(id(park_radar_overlay), true);
+            if (id(active_page) == 3) {
+              lv_obj_set_hidden(id(b_upa_rol), true);
+              lv_obj_set_hidden(id(b_upa_ril), true);
+              lv_obj_set_hidden(id(b_upa_rir), true);
+              lv_obj_set_hidden(id(b_upa_ror), true);
+            }
+            return;
+          }
+
+          // Query UPA module (0x74E -> 0x76E, cmd 21 02) strictly while Reverse is confirmed
+          if (id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1500)) {
+            id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00});
+          }
+
+          auto zone_color = [](int d) -> uint32_t {
+            if (d >= 254 || d < 0) return 0x242C38;
+            if (d <= 45) return 0xF85149;   // Red: < 45 cm
+            if (d <= 85) return 0xF59E0B;   // Amber: 45..85 cm
+            return 0x3FB950;                // Green: > 85 cm
+          };
+
+          if (id(active_page) == 0) {
+            lv_obj_set_hidden(id(park_radar_overlay), false);
+
+            int m = id(upa_min_cm);
+            char min_buf[16];
+            if (m >= 254 || m < 0) {
+              snprintf(min_buf, sizeof(min_buf), "--- cm");
+              lv_obj_set_style_text_color(id(radar_min_lbl), lv_color_hex(0x8B949E), 0);
+              lv_obj_set_style_border_color(id(park_radar_overlay), lv_color_hex(0x38BDF8), 0);
+            } else {
+              snprintf(min_buf, sizeof(min_buf), "%d cm", m);
+              uint32_t mc = zone_color(m);
+              lv_obj_set_style_text_color(id(radar_min_lbl), lv_color_hex(mc), 0);
+              lv_obj_set_style_border_color(id(park_radar_overlay), lv_color_hex(mc), 0);
+            }
+            lv_label_set_text(id(radar_min_lbl), min_buf);
+
+            auto update_col = [&](int d, lv_obj_t* b1, lv_obj_t* b2, lv_obj_t* b3, lv_obj_t* b4, lv_obj_t* lbl) {
+              // Bars lit: 4 (>110cm), 3 (75..110cm), 2 (45..75cm), 1 (<45cm), 0 (no obstacle)
+              int bars = 0;
+              if (d < 254 && d >= 0) {
+                if (d <= 45) bars = 1;
+                else if (d <= 75) bars = 2;
+                else if (d <= 110) bars = 3;
+                else bars = 4;
+              }
+              uint32_t col = zone_color(d);
+              lv_obj_t* bs[4] = {b1, b2, b3, b4};
+              for (int i = 0; i < 4; i++) {
+                bool on = (bars > 0) && (i < bars);
+                lv_obj_set_style_bg_color(bs[i], lv_color_hex(on ? col : 0x161B22), 0);
+                lv_obj_set_style_border_color(bs[i], lv_color_hex(on ? col : 0x30363D), 0);
+              }
+              char vbuf[12];
+              if (d >= 254 || d < 0) snprintf(vbuf, sizeof(vbuf), "---");
+              else snprintf(vbuf, sizeof(vbuf), "%d", d);
+              lv_label_set_text(lbl, vbuf);
+              lv_obj_set_style_text_color(lbl, lv_color_hex(bars > 0 ? col : 0x8B949E), 0);
+            };
+
+            update_col(id(upa_rol_cm), id(rad_rol_1), id(rad_rol_2), id(rad_rol_3), id(rad_rol_4), id(rad_rol_val));
+            update_col(id(upa_ril_cm), id(rad_ril_1), id(rad_ril_2), id(rad_ril_3), id(rad_ril_4), id(rad_ril_val));
+            update_col(id(upa_rir_cm), id(rad_rir_1), id(rad_rir_2), id(rad_rir_3), id(rad_rir_4), id(rad_rir_val));
+            update_col(id(upa_ror_cm), id(rad_ror_1), id(rad_ror_2), id(rad_ror_3), id(rad_ror_4), id(rad_ror_val));
+          } else if (id(active_page) == 3) {
+            lv_obj_set_hidden(id(b_upa_rol), false);
+            lv_obj_set_hidden(id(b_upa_ril), false);
+            lv_obj_set_hidden(id(b_upa_rir), false);
+            lv_obj_set_hidden(id(b_upa_ror), false);
+            lv_obj_set_style_bg_color(id(b_upa_rol), lv_color_hex(zone_color(id(upa_rol_cm))), 0);
+            lv_obj_set_style_bg_color(id(b_upa_ril), lv_color_hex(zone_color(id(upa_ril_cm))), 0);
+            lv_obj_set_style_bg_color(id(b_upa_rir), lv_color_hex(zone_color(id(upa_rir_cm))), 0);
+            lv_obj_set_style_bg_color(id(b_upa_ror), lv_color_hex(zone_color(id(upa_ror_cm))), 0);
+          }
+
+  # Medium 2 Hz UI update for backlight, CAN timeout reset, combined indicators, and telemetry cards
+  - interval: 500ms
+    then:
+      - lambda: |-
+          static int last_night_state = -1;
+          int cur_night = id(is_night_mode) ? 1 : 0;
+          if (cur_night != last_night_state) {
+            last_night_state = cur_night;
+            auto call = id(backlight).turn_on();
+            call.set_brightness(cur_night ? 0.38f : 0.75f);
+            call.perform();
+          }
+
+          if (id(last_can_rx) > 0 && (millis() - id(last_can_rx) > 1500)) {
+            id(engine_rpm) = 0;
+            id(vehicle_speed) = 0;
+            id(engine_load_pct) = 0;
+            id(pedal_req_pct) = 0;
+          }
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 0;'
+          then:
+            - lambda: |-
+                static uint8_t last_epoch_500 = 0xFF;
+                bool force_redraw = (id(ui_refresh_epoch) != last_epoch_500);
+                if (force_redraw) last_epoch_500 = id(ui_refresh_epoch);
+
+                static int last_brk_combo = -1;
+                int brk_combo = id(park_brake_on) ? 2 : (id(foot_brake_on) ? 1 : 0);
+                if (brk_combo != last_brk_combo || force_redraw) {
+                  last_brk_combo = brk_combo;
+                  const char* glyph = (brk_combo == 1) ? "\xF3\xB0\xB5\x9E" : "\xF3\xB0\xB5\x9F";
+                  uint32_t bg  = (brk_combo == 2) ? 0x3B0D11 : ((brk_combo == 1) ? 0x1D160C : 0x161B22);
+                  uint32_t brd = (brk_combo == 2) ? 0xF85149 : ((brk_combo == 1) ? 0x7C5318 : 0x8B949E);
+                  uint32_t txt = (brk_combo == 2) ? 0xF85149 : ((brk_combo == 1) ? 0x9A671F : 0x484F58);
+                  lv_label_set_text(id(lbl_brake), glyph);
+                  lv_obj_set_style_bg_color(id(pill_brake), lv_color_hex(bg), 0);
+                  lv_obj_set_style_border_color(id(pill_brake), lv_color_hex(brd), 0);
+                  lv_obj_set_style_text_color(id(lbl_brake), lv_color_hex(txt), 0);
+                }
+
+                static int last_door_combo = -1;
+                int spd = id(vehicle_speed);
+                int door_combo = 0;
+                if (id(doors_open)) door_combo = (spd > 0) ? 3 : 2;
+                else if (id(seatbelt_warn) && spd >= 20) door_combo = 1;
+                if (door_combo != last_door_combo || force_redraw) {
+                  last_door_combo = door_combo;
+                  const char* glyph = (door_combo == 1) ? "\xF3\xB0\xB3\x85" : "\xF3\xB0\xAD\xAB";
+                  uint32_t bg  = (door_combo == 3) ? 0x0C2D48 : ((door_combo == 2) ? 0x21262D : ((door_combo == 1) ? 0x3B0D11 : 0x161B22));
+                  uint32_t brd = (door_combo == 3) ? 0x38BDF8 : ((door_combo == 2) ? 0x8B949E : ((door_combo == 1) ? 0xF85149 : 0x8B949E));
+                  uint32_t txt = (door_combo == 3) ? 0x38BDF8 : ((door_combo == 2) ? 0x8B949E : ((door_combo == 1) ? 0xF85149 : 0x484F58));
+                  lv_label_set_text(id(lbl_doors), glyph);
+                  lv_obj_set_style_bg_color(id(pill_doors), lv_color_hex(bg), 0);
+                  lv_obj_set_style_border_color(id(pill_doors), lv_color_hex(brd), 0);
+                  lv_obj_set_style_text_color(id(lbl_doors), lv_color_hex(txt), 0);
+                }
+
+                static int last_ext = -999;
+                int te = id(temp_ext);
+                if (te != last_ext || force_redraw) {
+                  last_ext = te;
+                  if (te > -50) {
+                    char buf[16];
+                    snprintf(buf, sizeof(buf), "%d °C", te);
+                    lv_label_set_text(id(ext_temp_label), buf);
+                    bool ice = (te <= 3);
+                    lv_obj_set_style_bg_color(id(ext_temp_card), lv_color_hex(ice ? 0x0C2D48 : 0x161B22), 0);
+                    lv_obj_set_style_border_color(id(ext_temp_card), lv_color_hex(ice ? 0x38BDF8 : 0x8B949E), 0);
+                    lv_obj_set_style_text_color(id(ext_temp_label), lv_color_hex(ice ? 0x38BDF8 : 0xF0F6FC), 0);
+                    lv_obj_set_style_text_color(id(ext_icon_label), lv_color_hex(ice ? 0x38BDF8 : 0x484F58), 0);
+                    lv_label_set_text(id(ice_warn_label), ice ? "ICE RISK" : "");
+                  }
+                }
+
+                static int last_cool = -999;
+                int tc = id(temp_coolant);
+                if (tc != last_cool || force_redraw) {
+                  last_cool = tc;
+                  if (tc > -50) {
+                    char buf[16];
+                    snprintf(buf, sizeof(buf), "%d °C", tc);
+                    lv_label_set_text(id(coolant_temp_label), buf);
+                    bool hot = (tc >= 105);
+                    bool cold = (tc < 50);
+                    uint32_t brd_col = hot ? 0xF85149 : (cold ? 0x38BDF8 : 0x8B949E);
+                    uint32_t ico_col = hot ? 0xF85149 : (cold ? 0x38BDF8 : 0x484F58);
+                    lv_obj_set_style_bg_color(id(coolant_temp_card), lv_color_hex(hot ? 0x3B0D11 : 0x161B22), 0);
+                    lv_obj_set_style_border_color(id(coolant_temp_card), lv_color_hex(brd_col), 0);
+                    lv_obj_set_style_text_color(id(coolant_temp_label), lv_color_hex((hot || cold) ? brd_col : 0xF0F6FC), 0);
+                    lv_obj_set_style_text_color(id(coolant_icon_label), lv_color_hex(ico_col), 0);
+                    lv_label_set_text(id(coolant_warn_label), hot ? "OVERHEAT" : (cold ? "COLD" : ""));
+                  }
+                }
+
+                static int last_fuel_sig = -999999;
+                static int prev_fuel_cnt = -1;
+                static uint32_t prev_fuel_ms = 0;
+                static uint8_t delta_ring[4] = {0, 0, 0, 0};
+                static uint32_t dt_ring[4] = {500, 500, 500, 500};
+                static uint8_t ring_idx = 0;
+                static float smooth_inst_l100 = 0.0f;
+
+                int mode = id(fuel_tile_mode);
+                bool low_f = id(fuel_low_flag) || (id(fuel_liters) >= 0.0f && id(fuel_liters) <= 7.0f);
+
+                uint32_t now_f_ms = millis();
+                int cur_cnt = id(fuel_inst_raw);
+                int delta_cnt = 0;
+                uint32_t dt_ms = (prev_fuel_ms > 0) ? (now_f_ms - prev_fuel_ms) : 500;
+                if (dt_ms < 100) dt_ms = 500;
+                prev_fuel_ms = now_f_ms;
+
+                if (prev_fuel_cnt >= 0) {
+                  delta_cnt = (cur_cnt - prev_fuel_cnt) & 0xFF;
+                  if (delta_cnt > 120) delta_cnt = 0;
+                }
+                prev_fuel_cnt = cur_cnt;
+
+                // 2.0-second rolling window (4 x 500ms) eliminates single-pulse quantization jitter
+                delta_ring[ring_idx] = (uint8_t)delta_cnt;
+                dt_ring[ring_idx] = dt_ms;
+                ring_idx = (ring_idx + 1) % 4;
+
+                int sum_pulses = 0;
+                uint32_t sum_ms = 0;
+                for (int i = 0; i < 4; i++) {
+                  sum_pulses += delta_ring[i];
+                  sum_ms += dt_ring[i];
+                }
+
+                // Engine braking cut-off: moving >= 5 km/h, zero pedal, and 0 pulses in last 1.0s
+                int recent_pulses = delta_ring[(ring_idx + 3) % 4] + delta_ring[(ring_idx + 2) % 4];
+                bool fuel_cut = (id(vehicle_speed) >= 5 && id(pedal_req_pct) == 0 && recent_pulses == 0);
+
+                // Renault 0x5DA B1: 1 unit = 80 mm3 = 0.00008 L -> L/h = (pulses * 288.0) / sum_ms
+                float inst_lh = (id(engine_rpm) > 300 && !fuel_cut && sum_ms > 0) ? ((sum_pulses * 288.0f) / (float)sum_ms) : 0.0f;
+                int spd_now = id(vehicle_speed);
+                float raw_l100 = (spd_now >= 5) ? ((inst_lh * 100.0f) / (float)spd_now) : 0.0f;
+                if (raw_l100 > 99.9f) raw_l100 = 99.9f;
+
+                if (spd_now < 5 || fuel_cut) smooth_inst_l100 = 0.0f;
+                else if (smooth_inst_l100 <= 0.01f) smooth_inst_l100 = raw_l100;
+                else smooth_inst_l100 = (0.40f * raw_l100) + (0.60f * smooth_inst_l100);
+
+                int val_hash = 0;
+                if (mode == 0) val_hash = (int)(id(fuel_liters) * 10.0f + 0.5f);
+                else if (mode == 1) val_hash = (spd_now < 5) ? -1 : (fuel_cut ? 0 : (int)(smooth_inst_l100 * 10.0f + 0.5f) + 1);
+                else if (mode == 2) val_hash = (int)(id(fuel_avg_l100) * 10.0f + 0.5f);
+                else if (mode == 3) val_hash = id(fuel_range_km);
+
+                int fuel_sig = (mode << 24) ^ ((low_f ? 1 : 0) << 22) ^ (val_hash & 0x3FFFFF);
+                if (fuel_sig != last_fuel_sig || force_redraw) {
+                  last_fuel_sig = fuel_sig;
+                  char val_buf[16];
+                  const char* title_txt = "FUEL";
+                  const char* sub_txt = "";
+
+                  if (mode == 0) {
+                    title_txt = "FUEL";
+                    if (id(fuel_liters) >= 0.0f) snprintf(val_buf, sizeof(val_buf), "%.0f L", id(fuel_liters));
+                    else snprintf(val_buf, sizeof(val_buf), "-- L");
+                    sub_txt = low_f ? "LOW FUEL" : "TANK";
+                  } else if (mode == 1) {
+                    title_txt = "INST";
+                    if (spd_now < 5) snprintf(val_buf, sizeof(val_buf), "--.-");
+                    else if (fuel_cut) snprintf(val_buf, sizeof(val_buf), "00.0");
+                    else snprintf(val_buf, sizeof(val_buf), "%.1f", smooth_inst_l100);
+                    sub_txt = low_f ? "LOW FUEL" : "L/100km";
+                  } else if (mode == 2) {
+                    title_txt = "AVG";
+                    if (id(fuel_avg_l100) >= 0.0f) snprintf(val_buf, sizeof(val_buf), "%.1f", id(fuel_avg_l100));
+                    else snprintf(val_buf, sizeof(val_buf), "--.-");
+                    sub_txt = low_f ? "LOW FUEL" : "L/100km";
+                  } else {
+                    title_txt = "RANGE";
+                    if (id(fuel_range_km) >= 0) snprintf(val_buf, sizeof(val_buf), "%d", id(fuel_range_km));
+                    else snprintf(val_buf, sizeof(val_buf), "---");
+                    sub_txt = low_f ? "LOW FUEL" : "km";
+                  }
+
+                  lv_label_set_text(id(fuel_title), title_txt);
+                  lv_label_set_text(id(fuel_label), val_buf);
+                  lv_label_set_text(id(fuel_warn_label), sub_txt);
+
+                  lv_obj_set_style_bg_color(id(fuel_card), lv_color_hex(low_f ? 0x2E1F05 : 0x161B22), 0);
+                  lv_obj_set_style_border_color(id(fuel_card), lv_color_hex(low_f ? 0xF59E0B : 0x8B949E), 0);
+                  lv_obj_set_style_text_color(id(fuel_label), lv_color_hex(low_f ? 0xF59E0B : 0xF0F6FC), 0);
+                  lv_obj_set_style_text_color(id(fuel_icon_label), lv_color_hex(low_f ? 0xF59E0B : 0x484F58), 0);
+                  lv_obj_set_style_text_color(id(fuel_warn_label), lv_color_hex(low_f ? 0xF59E0B : 0x8B949E), 0);
+                }
+
+                static int last_dtc_modal = -1;
+                if (id(engine_rpm) > 300 && id(dtc_found) && !id(dtc_ignored)) {
+                  id(dtc_ignored) = true;
+                }
+                bool show_dtc_modal = (id(vehicle_speed) == 0 && id(engine_rpm) <= 300 && id(dtc_found) && !id(dtc_ignored));
+                int dtc_modal_state = show_dtc_modal ? 1 : 0;
+                if (dtc_modal_state != last_dtc_modal || force_redraw) {
+                  last_dtc_modal = dtc_modal_state;
+                  if (show_dtc_modal) {
+                    lv_label_set_text(id(dtc_msgbox_title), "ECU DIAGNOSTIC FAULT");
+                    lv_obj_set_style_text_color(id(dtc_msgbox_title), lv_color_hex(0xF85149), 0);
+                    lv_label_set_text(id(dtc_msgbox_body), id(dtc_code_str).c_str());
+                    lv_obj_set_hidden(id(dtc_msgbox_overlay), false);
+                  } else {
+                    lv_obj_set_hidden(id(dtc_msgbox_overlay), true);
+                  }
+                }
+
+                static int last_batt_dv = -1;
+                static int last_cold_eng = -1;
+                bool cold_engine = (id(temp_coolant) < 70);
+                int cold_state = cold_engine ? 1 : 0;
+                int dv = (int)(id(battery_volt) * 10.0f + 0.5f);
+
+                if ((dv != last_batt_dv || cold_state != last_cold_eng || force_redraw) && dv > 0) {
+                  last_batt_dv = dv;
+                  last_cold_eng = cold_state;
+                  char buf[16];
+                  snprintf(buf, sizeof(buf), "%.1f V", id(battery_volt));
+                  lv_label_set_text(id(batt_label), buf);
+                  float max_v = cold_engine ? 15.4f : 15.0f;
+                  bool low_v = (id(battery_volt) < 11.8f);
+                  bool high_v = (id(battery_volt) > max_v);
+                  bool alert = low_v || high_v;
+                  lv_obj_set_style_bg_color(id(batt_card), lv_color_hex(alert ? 0x3B0D11 : 0x161B22), 0);
+                  lv_obj_set_style_border_color(id(batt_card), lv_color_hex(alert ? 0xF85149 : 0x8B949E), 0);
+                  lv_obj_set_style_text_color(id(batt_label), lv_color_hex(alert ? 0xF85149 : 0x3FB950), 0);
+                  lv_obj_set_style_text_color(id(batt_icon_label), lv_color_hex(alert ? 0xF85149 : 0x484F58), 0);
+                  lv_label_set_text(id(batt_warn_label), low_v ? "LOW BATT" : (high_v ? "OVERCHARGE" : ""));
+                }
+
+  # UDS DTC check strictly once on boot and once after engine shutdown
+  - interval: 2s
+    then:
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 0 && !id(dtc_checked_boot) && id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1000);'
+          then:
+            - lambda: 'id(dtc_checked_boot) = true;'
+            - script.execute: check_dtc_uds
+      - if:
+          condition:
+            lambda: |-
+              if (id(active_page) != 0) return false;
+              if (id(engine_rpm) > 300) id(engine_was_running) = true;
+              return id(engine_was_running) && id(engine_rpm) == 0 && (millis() - id(last_can_rx) < 1000);
+          then:
+            - lambda: 'id(engine_was_running) = false;'
+            - script.execute: check_dtc_uds
+
+canbus:
+  - id: !extend laguna_can
+    on_frame:
+      # 1. Vehicle Speed - ID 0x354
+      - can_id: 0x354
+        then:
+          - lambda: |-
+              if (id(active_page) == 99) return;
+              id(last_can_rx) = millis();
+              int spd = can_dbc::decode_vehicle_speed_kmh(x);
+              if (spd >= 0 && spd <= 300) id(vehicle_speed) = spd;
+
+      # 2. Engine RPM, Mean Effective Torque & Raw Pedal Position - ID 0x186 (available on all driving pages)
+      - can_id: 0x186
+        then:
+          - lambda: |-
+              if (id(active_page) == 99) return;
+              id(last_can_rx) = millis();
+              int raw_rpm = can_dbc::decode_engine_rpm(x);
+              if (raw_rpm >= 0 && raw_rpm <= 8000) id(engine_rpm) = raw_rpm;
+              float torque_nm = can_dbc::decode_mean_eff_torque_nm(x);
+              int load = (int)((torque_nm * 100.0f) / can_dbc::MAX_M4R_TORQUE_NM);
+              id(engine_load_pct) = (load > 100) ? 100 : (load < 0 ? 0 : load);
+              id(pedal_req_pct) = can_dbc::decode_throttle_pedal_pct(x);
+
+      # 3. Exterior Lighting & Open Doors/Tailgate Status - ID 0x5DE
+      - can_id: 0x5DE
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              id(last_can_rx) = millis();
+              bool low = can_dbc::decode_low_beam(x);
+              id(light_pos_only) = can_dbc::decode_pos_lights(x) && !low;
+              id(light_low) = low;
+              id(light_high) = can_dbc::decode_high_beam(x);
+              id(light_fog_front) = can_dbc::decode_front_fog(x);
+              id(light_fog_rear) = can_dbc::decode_rear_fog(x);
+              id(doors_open) = can_dbc::decode_any_door_open(x);
+
+      # 4. Engine Coolant Temperature - ID 0x5DA (available on all driving pages)
+      - can_id: 0x5DA
+        then:
+          - lambda: |-
+              if (id(active_page) == 99) return;
+              id(last_can_rx) = millis();
+              int tc = can_dbc::decode_coolant_temp_c(x);
+              if (tc >= -40 && tc <= 150) id(temp_coolant) = tc;
+
+      # 5. External Ambient Temperature - ID 0x534 (available on all driving pages)
+      - can_id: 0x534
+        then:
+          - lambda: |-
+              if (id(active_page) == 99) return;
+              id(last_can_rx) = millis();
+              int te = can_dbc::decode_external_temp_c(x);
+              if (te >= -40 && te <= 85) id(temp_ext) = te;
+
+      # 6. Manual Gearbox Neutral/Reverse & A/C Compressor Clutch - ID 0x212
+      - can_id: 0x212
+        then:
+          - lambda: |-
+              if (id(active_page) == 99) return;
+              id(last_can_rx) = millis();
+              id(gear_reverse) = can_dbc::decode_gear_reverse(x);
+              id(gear_neutral) = can_dbc::decode_gear_neutral(x);
+              id(ac_clutch_on) = can_dbc::decode_ac_clutch(x);
+
+      # 7. Clutch & Foot Brake Pedal Switches - ID 0x35C
+      - can_id: 0x35C
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              id(last_can_rx) = millis();
+              id(clutch_pressed) = can_dbc::decode_clutch_min_switch(x) || can_dbc::decode_clutch_max_switch(x);
+              id(foot_brake_on) = can_dbc::decode_brake_switch(x);
+
+      # 8. Displayed Fuel Level, Low Fuel Flag, Range & Average Consumption - ID 0x6FB
+      - can_id: 0x6FB
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              id(last_can_rx) = millis();
+              id(fuel_low_flag) = can_dbc::decode_fuel_low_flag(x);
+              int rng = can_dbc::decode_fuel_range_km(x);
+              if (rng >= 0) id(fuel_range_km) = rng;
+              float lit = can_dbc::decode_fuel_level_liters(x);
+              if (lit >= 0.0f) id(fuel_liters) = lit;
+              float avg = can_dbc::decode_fuel_avg_l100(x);
+              if (avg >= 0.0f) id(fuel_avg_l100) = avg;
+
+      # 9. Battery Voltage - ID 0x6F8
+      - can_id: 0x6F8
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              id(last_can_rx) = millis();
+              float volt = can_dbc::decode_battery_voltage_v(x);
+              if (volt >= 8.0f && volt <= 18.0f) id(battery_volt) = volt;
+
+      # 10. ECU UDS Diagnostic Response (Single & Multi-Frame DTCs + Status) - ID 0x7E8
+      - can_id: 0x7E8
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              // Positive response to ClearDiagnosticInformation (0x54)
+              if (x.size() >= 2 && x.at(1) == 0x54) {
+                id(dtc_found) = false;
+                id(dtc_ignored) = false;
+                id(dtc_code_str) = "";
+                return;
+              }
+              // Single-frame response to ReadDTCInformation (0x59 0x02)
+              if (x.size() >= 4 && x.at(1) == 0x59 && x.at(2) == 0x02) {
+                uint8_t pci_len = x.at(0) & 0x0F;
+                if (pci_len >= 6 && x.size() >= 7) {
+                  std::string report = "";
+                  // Parse all 3-byte DTC records present in single frame (starting at byte 4)
+                  for (size_t i = 4; i + 2 < x.size() && i <= (size_t)pci_len; i += 3) {
+                    uint8_t b1 = x.at(i);
+                    uint8_t b2 = x.at(i + 1);
+                    uint8_t st = x.at(i + 2);
+                    if (b1 == 0 && b2 == 0) continue;
+
+                    char p_type = 'P';
+                    uint8_t prefix = (b1 >> 6) & 0x03;
+                    if (prefix == 1) p_type = 'C';
+                    else if (prefix == 2) p_type = 'B';
+                    else if (prefix == 3) p_type = 'U';
+
+                    uint16_t dtc_num = (((uint16_t)(b1 & 0x3F)) << 8) | b2;
+                    const char* desc = "ECU Fault";
+                    if (dtc_num == 0x0420) desc = "Catalyst Efficiency";
+                    else if (dtc_num >= 0x0300 && dtc_num <= 0x0304) desc = "Cylinder Misfire";
+                    else if (dtc_num == 0x0171) desc = "System Too Lean";
+                    else if (dtc_num == 0x0172) desc = "System Too Rich";
+                    else if (dtc_num >= 0x0130 && dtc_num <= 0x0141) desc = "O2 Lambda Sensor";
+                    else if (dtc_num >= 0x0100 && dtc_num <= 0x0104) desc = "MAF Air Flow Sensor";
+                    else if (dtc_num >= 0x0110 && dtc_num <= 0x0118) desc = "IAT / Coolant Sensor";
+                    else if (dtc_num >= 0x0120 && dtc_num <= 0x0223) desc = "Throttle / Pedal Pos";
+                    else if (dtc_num == 0x0335 || dtc_num == 0x0340) desc = "Crank / Cam Sensor";
+                    else if (dtc_num == 0x0500) desc = "Vehicle Speed Sensor";
+
+                    const char* st_txt = (st & 0x01) ? "ACTIVE" : ((st & 0x04) ? "PENDING" : "STORED");
+                    char line[64];
+                    snprintf(line, sizeof(line), "%c%04X [%s]\n%s", p_type, dtc_num, st_txt, desc);
+                    if (!report.empty()) report += "\n";
+                    report += line;
+                  }
+                  if (!report.empty()) {
+                    id(dtc_code_str) = report;
+                    id(dtc_found) = true;
+                  } else {
+                    id(dtc_found) = false;
+                    id(dtc_code_str) = "";
+                  }
+                } else {
+                  id(dtc_found) = false;
+                  id(dtc_code_str) = "";
+                }
+              }
+              // ISO-TP First Frame (0x10 len 0x59 0x02 ...) if >1 DTC returned by ECU
+              else if (x.size() >= 8 && (x.at(0) & 0xF0) == 0x10 && x.at(2) == 0x59 && x.at(3) == 0x02) {
+                uint16_t total_len = (((uint16_t)(x.at(0) & 0x0F)) << 8) | x.at(1);
+                int dtc_count = (total_len >= 3) ? ((total_len - 3) / 3) : 1;
+                uint8_t b1 = x.at(5);
+                uint8_t b2 = x.at(6);
+                uint8_t st = x.at(7);
+                char p_type = 'P';
+                uint8_t prefix = (b1 >> 6) & 0x03;
+                if (prefix == 1) p_type = 'C';
+                else if (prefix == 2) p_type = 'B';
+                else if (prefix == 3) p_type = 'U';
+                const char* st_txt = (st & 0x01) ? "ACTIVE" : "STORED";
+                char line[80];
+                snprintf(line, sizeof(line), "%c%02X%02X [%s]\n(+%d more ECU faults)",
+                  p_type, b1 & 0x3F, b2, st_txt, dtc_count - 1);
+                id(dtc_code_str) = std::string(line);
+                id(dtc_found) = true;
+              }
+
+      # 11. Electric Parking Brake (APB) Status - ID 0x66F
+      - can_id: 0x66F
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              id(last_can_rx) = millis();
+              id(park_brake_on) = can_dbc::decode_park_brake_on(x);
+
+      # 12. Ambient Light Sensor (Day / Night) - ID 0x5EE
+      - can_id: 0x5EE
+        then:
+          - lambda: |-
+              id(last_can_rx) = millis();
+              id(is_night_mode) = can_dbc::decode_night_mode(x);
+
+      # 13. Cruise Control / Speed Limiter, Fuel Counter (B3) & FreeShift - ID 0x66A
+      - can_id: 0x66A
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              id(last_can_rx) = millis();
+              id(cruise_state_raw) = can_dbc::decode_cruise_state(x);
+              id(fuel_inst_raw) = can_dbc::decode_fuel_pulse_counter(x);
+              id(freeshift_dir) = can_dbc::decode_freeshift_dir(x);
+
+      # 14. Safety Belt Reminder Status - ID 0x653
+      - can_id: 0x653
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              id(last_can_rx) = millis();
+              id(seatbelt_warn) = can_dbc::decode_seatbelt_warning(x);
+
+      # 15. Rear Park Assist UPA Response - ID 0x76E (can_dbc)
+      - can_id: 0x76E
+        then:
+          - lambda: |-
+              if (!id(upa_rev_confirmed) || id(active_page) == 98 || id(active_page) == 99) return;
+              if (can_dbc::is_upa_status_first_frame(x)) {
+                id(upa_rol_cm) = x[4];
+                id(upa_ril_cm) = x[5];
+                id(upa_rir_cm) = x[6];
+                id(upa_ror_cm) = x[7];
+                id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+              } else if (can_dbc::is_upa_status_consec_frame_1(x)) {
+                id(upa_min_cm) = can_dbc::decode_upa_rear_calc_dist_cm(x);
+              }
+

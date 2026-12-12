@@ -1,0 +1,103 @@
+globals:
+  # Non-volatile storage for the 6 selected CAN IDs
+  - id: selected_ids
+    type: std::array<uint32_t, 6>
+    restore_value: yes
+    initial_value: '{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}'
+  - id: new_id_discovered
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: updating_dropdowns
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+script:
+  # Rebuilds dropdown option lists across all closed slots
+  - id: sync_all_dropdowns
+    then:
+      - lambda: |-
+          id(updating_dropdowns) = true;
+          std::array<lv_obj_t*, 6> dds = {id(dd_0)->obj, id(dd_1)->obj, id(dd_2)->obj, id(dd_3)->obj, id(dd_4)->obj, id(dd_5)->obj};
+          for (int i = 0; i < 6; i++) {
+            if (lv_dropdown_is_open(dds[i])) continue;
+            std::string opts = build_dropdown_options(i, id(selected_ids));
+            lv_dropdown_set_options(dds[i], opts.c_str());
+            uint16_t sel_idx = find_option_index(opts, id(selected_ids)[i]);
+            lv_dropdown_set_selected(dds[i], sel_idx);
+          }
+          id(updating_dropdowns) = false;
+
+  # Handles user selection of a CAN ID from a slot dropdown
+  - id: on_slot_selected
+    parameters:
+      slot: int
+    then:
+      - lambda: |-
+          if (id(updating_dropdowns)) return;
+          std::array<lv_obj_t*, 6> dds = {id(dd_0)->obj, id(dd_1)->obj, id(dd_2)->obj, id(dd_3)->obj, id(dd_4)->obj, id(dd_5)->obj};
+          std::array<char, 16> buf{};
+          lv_dropdown_get_selected_str(dds[slot], buf.data(), buf.size());
+          std::string val_text(buf.data());
+
+          if (val_text == "---" || val_text.empty()) {
+            id(selected_ids)[slot] = 0xFFFFFFFF;
+          } else {
+            id(selected_ids)[slot] = (uint32_t)strtoul(val_text.c_str(), nullptr, 16);
+            clear_frame_diff(id(selected_ids)[slot]);
+          }
+
+          id(sync_all_dropdowns)->execute();
+          update_slot_ui(slot, id(selected_ids)[slot]);
+
+  # Clears all 6 NVS-stored CAN IDs and resets diff history
+  - id: reset_saved_ids
+    then:
+      - lambda: |-
+          for (int i = 0; i < 6; i++) {
+            id(selected_ids)[i] = 0xFFFFFFFF;
+          }
+          clear_all_diffs();
+          id(sync_all_dropdowns)->execute();
+          for (int i = 0; i < 6; i++) {
+            update_slot_ui(i, 0xFFFFFFFF);
+          }
+
+interval:
+  # Periodic UI refresh for sniffer byte grids (paused while any dropdown is open)
+  - interval: 150ms
+    then:
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 99;'
+          then:
+            - lambda: |-
+                std::array<lv_obj_t*, 6> dds = {id(dd_0)->obj, id(dd_1)->obj, id(dd_2)->obj, id(dd_3)->obj, id(dd_4)->obj, id(dd_5)->obj};
+                for (int i = 0; i < 6; i++) {
+                  if (lv_dropdown_is_open(dds[i])) return;
+                }
+                if (id(new_id_discovered)) {
+                  id(new_id_discovered) = false;
+                  id(sync_all_dropdowns)->execute();
+                }
+                for (int i = 0; i < 6; i++) {
+                  update_slot_ui(i, id(selected_ids)[i]);
+                }
+
+canbus:
+  # Catch-all CAN listener: lightweight bit-discovery in cockpit mode, full heat-map capture in sniffer mode
+  - id: !extend laguna_can
+    on_frame:
+      - can_id: 0x000
+        can_id_mask: 0x000
+        then:
+          - lambda: |-
+              id(last_can_rx) = millis();
+              bool flag = id(new_id_discovered);
+              if (id(active_page) != 99) {
+                discover_id_only(can_id, flag);
+              } else {
+                process_incoming_can(can_id, x, flag);
+              }
+              id(new_id_discovered) = flag;

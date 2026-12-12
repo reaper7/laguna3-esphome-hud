@@ -1,0 +1,519 @@
+globals:
+  - id: dev_wifi_on
+    type: bool
+    initial_value: 'false'
+  - id: dev_test_idx
+    type: int
+    initial_value: '0'
+  - id: dev_running
+    type: bool
+    initial_value: 'false'
+  - id: dev_substep
+    type: int
+    initial_value: '0'
+  - id: dev_pid_mask_00
+    type: uint32_t
+    initial_value: '0'
+  - id: dev_pid_mask_20
+    type: uint32_t
+    initial_value: '0'
+  - id: dev_pid_got_00
+    type: bool
+    initial_value: 'false'
+  - id: dev_pid_got_20
+    type: bool
+    initial_value: 'false'
+  - id: dev_io_flags
+    type: uint8_t
+    initial_value: '0'
+  - id: dev_raw_66a
+    type: std::string
+    initial_value: '"-- -- -- -- -- --"'
+  - id: dev_raw_212
+    type: std::string
+    initial_value: '"-- -- -- -- --"'
+  - id: dev_fuel_delta
+    type: int
+    initial_value: '0'
+  - id: saved_pid_mask_00
+    type: uint32_t
+    restore_value: yes
+    initial_value: '0'
+  - id: saved_pid_mask_20
+    type: uint32_t
+    restore_value: yes
+    initial_value: '0'
+  - id: dev_upa_rol
+    type: int
+    initial_value: '255'
+  - id: dev_upa_ril
+    type: int
+    initial_value: '255'
+  - id: dev_upa_rir
+    type: int
+    initial_value: '255'
+  - id: dev_upa_ror
+    type: int
+    initial_value: '255'
+  - id: dev_upa_min
+    type: int
+    initial_value: '255'
+  - id: dev_upa_raw
+    type: std::string
+    initial_value: '"(no reply from 0x76E yet)"'
+
+text_sensor:
+  - platform: template
+    name: "Dev Console Report"
+    id: dev_web_report
+    update_interval: never
+
+script:
+  - id: dev_init_test
+    then:
+      - lambda: |-
+          id(dev_running) = false;
+          id(dev_substep) = 0;
+          lv_label_set_text(id(dev_status_badge), "STANDBY");
+          lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0xF59E0B), 0);
+
+          int idx = id(dev_test_idx);
+          lv_obj_scroll_to_y(id(dev_console_box), 0, LV_ANIM_OFF);
+          if (idx == 0) {
+            lv_label_set_text(id(dev_title_lbl), "DEV [1/6]: ECU M4R PID SCAN");
+            uint32_t m0 = id(saved_pid_mask_00);
+            uint32_t m2 = id(saved_pid_mask_20);
+            if (m0 != 0 || m2 != 0) {
+              id(dev_pid_mask_00) = m0;
+              id(dev_pid_mask_20) = m2;
+              id(dev_pid_got_00) = (m0 != 0);
+              id(dev_pid_got_20) = (m2 != 0);
+              lv_label_set_text(id(dev_status_badge), "NVS RESTORED");
+              lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x3FB950), 0);
+
+              bool has_06 = (m0 & (1UL << (32 - 0x06))) != 0;
+              bool has_07 = (m0 & (1UL << (32 - 0x07))) != 0;
+              bool has_0b = (m0 & (1UL << (32 - 0x0B))) != 0;
+              bool has_0e = (m0 & (1UL << (32 - 0x0E))) != 0;
+              bool has_0f = (m0 & (1UL << (32 - 0x0F))) != 0;
+              bool has_10 = (m0 & (1UL << (32 - 0x10))) != 0;
+              bool has_11 = (m0 & (1UL << (32 - 0x11))) != 0;
+              bool has_14 = (m0 & (1UL << (32 - 0x14))) != 0;
+              bool has_24 = (m2 & (1UL << (32 - (0x24 - 0x20)))) != 0;
+              bool has_34 = (m2 & (1UL << (32 - (0x34 - 0x20)))) != 0;
+
+              char buf[380];
+              snprintf(buf, sizeof(buf),
+                "[NVS] 01 00: 0x%08lX | 01 20: 0x%08lX\n"
+                "STFT(06):%s  LTFT(07):%s  MAP(0B):%s\n"
+                "IGN(0E):%s   IAT(0F):%s   MAF(10):%s\n"
+                "TPS(11):%s   O2_14:%s    WB_24:%s  WB_34:%s\n\n"
+                "Press [RUN / RETRY] to re-scan or [NEXT] to skip.",
+                (unsigned long)m0, (unsigned long)m2,
+                has_06 ? "YES" : "NO", has_07 ? "YES" : "NO", has_0b ? "YES" : "NO",
+                has_0e ? "YES" : "NO", has_0f ? "YES" : "NO", has_10 ? "YES" : "NO",
+                has_11 ? "YES" : "NO", has_14 ? "YES" : "NO", has_24 ? "YES" : "NO", has_34 ? "YES" : "NO");
+              lv_label_set_text(id(dev_console_lbl), buf);
+            } else {
+              lv_label_set_text(id(dev_console_lbl),
+                "Test 1: Scan supported OBD2 PIDs (01 00 & 01 20)\n"
+                "on OBD2 broadcast address 0x7DF -> 0x7E8.\n\n"
+                "1. Ensure ignition is ON (standstill).\n"
+                "2. Press [RUN / RETRY] to query ECU.\n"
+                "3. Verify detected PIDs and press [CONFIRM OK].");
+            }
+          } else if (idx == 1) {
+            id(dev_io_flags) = 0;
+            id(dev_running) = true;
+            lv_label_set_text(id(dev_status_badge), "LIVE");
+            lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x38BDF8), 0);
+            lv_label_set_text(id(dev_title_lbl), "DEV [2/6]: PEDALS & SWITCHES");
+            lv_label_set_text(id(dev_console_lbl),
+              "Live Switch Detection (perform each action):\n\n"
+              "  [WAIT] BRAKE PEDAL   (0x35C)\n"
+              "  [WAIT] CLUTCH PEDAL  (0x35C)\n"
+              "  [WAIT] REVERSE GEAR  (0x212)\n"
+              "  [WAIT] HIGH BEAM     (0x5DE)\n\n"
+              "Operator: Press [CONFIRM OK] when satisfied.");
+          } else if (idx == 2) {
+            id(dev_running) = true;
+            lv_label_set_text(id(dev_status_badge), "LIVE");
+            lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x38BDF8), 0);
+            lv_label_set_text(id(dev_title_lbl), "DEV [3/6]: FUEL & ALT RAW CAN");
+            lv_label_set_text(id(dev_console_lbl),
+              "Waiting for live frames 0x66A, 0x212 & 0x6F8...");
+          } else if (idx == 3) {
+            lv_label_set_text(id(dev_title_lbl), "DEV [4/6]: DISPLAY SLEEP TEST");
+            lv_label_set_text(id(dev_console_lbl),
+              "Test 4: Stage 1 Backlight & LVGL Sleep Test.\n\n"
+              "Press [RUN / RETRY] to turn off display for 4s\n"
+              "and automatically wake back up.\n"
+              "Press [CONFIRM OK] to continue.");
+          } else if (idx == 4) {
+            id(dev_running) = true;
+            lv_label_set_text(id(dev_status_badge), "LIVE");
+            lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x38BDF8), 0);
+            lv_label_set_text(id(dev_title_lbl), "DEV [5/6]: ACTIVE CAN IDS");
+            lv_label_set_text(id(dev_console_lbl), "Scanning discovered CAN IDs...");
+          } else {
+            id(dev_running) = true;
+            lv_label_set_text(id(dev_status_badge), "LIVE POLL");
+            lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x38BDF8), 0);
+            lv_label_set_text(id(dev_title_lbl), "DEV [6/6]: UPA REAR RADAR");
+            lv_label_set_text(id(dev_console_lbl),
+              "Polling UPA module (0x74E -> 0x76E, cmd 21 02)...\n"
+              "Ensure ignition is ON (or Reverse gear engaged).");
+          }
+
+  - id: dev_run_current
+    then:
+      - lambda: |-
+          int idx = id(dev_test_idx);
+          id(dev_running) = true;
+          lv_label_set_text(id(dev_status_badge), "RUNNING...");
+          lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x38BDF8), 0);
+
+          if (idx == 0) {
+            id(dev_pid_got_00) = false;
+            id(dev_pid_got_20) = false;
+            id(dev_pid_mask_00) = 0;
+            id(dev_pid_mask_20) = 0;
+            lv_label_set_text(id(dev_console_lbl),
+              "TX -> 0x7DF: 02 01 00 (Supported PIDs 01..20)\n"
+              "Waiting for ECU 0x7E8 response...");
+            id(laguna_can)->send_data(0x7DF, false, {0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+          } else if (idx == 1) {
+            id(dev_io_flags) = 0;
+          } else if (idx == 3) {
+            lv_label_set_text(id(dev_console_lbl), "Turning off backlight for 4 seconds...");
+          } else if (idx == 4) {
+            can_db.clear();
+            seen_id_bits.fill(0);
+            lv_obj_scroll_to_y(id(dev_console_box), 0, LV_ANIM_OFF);
+            lv_label_set_text(id(dev_console_lbl), "Cleared ID list. Listening for active frames...");
+          } else if (idx == 5) {
+            id(dev_upa_rol) = 255;
+            id(dev_upa_ril) = 255;
+            id(dev_upa_rir) = 255;
+            id(dev_upa_ror) = 255;
+            id(dev_upa_min) = 255;
+            id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x10, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00});
+          }
+      - if:
+          condition:
+            lambda: 'return id(dev_test_idx) == 0;'
+          then:
+            - delay: 250ms
+            - lambda: |-
+                id(laguna_can)->send_data(0x7DF, false, {0x02, 0x01, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00});
+      - if:
+          condition:
+            lambda: 'return id(dev_test_idx) == 3;'
+          then:
+            - delay: 400ms
+            - light.turn_off: backlight
+            - delay: 4000ms
+            - light.turn_on:
+                id: backlight
+                brightness: 75%
+            - lambda: |-
+                id(dev_running) = false;
+                lv_label_set_text(id(dev_status_badge), "DONE");
+                lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x3FB950), 0);
+                lv_label_set_text(id(dev_console_lbl),
+                  "Sleep/wake cycle completed successfully!\n\n"
+                  "Press [CONFIRM OK] if screen turned off and\n"
+                  "woke up cleanly.");
+
+  - id: dev_confirm_operator
+    then:
+      - lambda: |-
+          if (id(dev_pid_got_00)) id(saved_pid_mask_00) = id(dev_pid_mask_00);
+          if (id(dev_pid_got_20)) id(saved_pid_mask_20) = id(dev_pid_mask_20);
+
+          const char *cur_txt = lv_label_get_text(id(dev_console_lbl));
+          if (cur_txt != nullptr) {
+            ESP_LOGI("DEV_TEST", "CONFIRMED:\n%s", cur_txt);
+            id(dev_web_report).publish_state(std::string(cur_txt));
+          }
+          id(dev_running) = false;
+          lv_label_set_text(id(dev_status_badge), "SAVED TO NVS");
+          lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x3FB950), 0);
+          id(dev_test_idx) = (id(dev_test_idx) + 1) % 6;
+      - script.execute: dev_init_test
+
+  - id: dev_toggle_wifi
+    then:
+      - if:
+          condition:
+            lambda: 'return !id(dev_wifi_on);'
+          then:
+            - lambda: |-
+                id(dev_wifi_on) = true;
+                lv_label_set_text(id(lbl_dev_wifi), "WIFI: ON");
+                lv_obj_set_style_bg_color(id(btn_dev_wifi), lv_color_hex(0x132E1C), 0);
+                lv_obj_set_style_border_color(id(btn_dev_wifi), lv_color_hex(0x3FB950), 0);
+                lv_obj_set_style_text_color(id(lbl_dev_wifi), lv_color_hex(0x3FB950), 0);
+                char wifi_msg[256];
+                snprintf(wifi_msg, sizeof(wifi_msg),
+                  "Wi-Fi AP: Laguna-Cockpit-Dev (pass: laguna1234)\n"
+                  "  - Report:  http://192.168.%d.%d\n"
+                  "  - BMP:     http://192.168.%d.%d:%d/screenshot.bmp\n\n"
+                  "Switch to any page and capture BMPs!",
+                  4, 1, 4, 1, 8080);
+                lv_label_set_text(id(dev_console_lbl), wifi_msg);
+                if (id(saved_pid_mask_00) != 0 || id(saved_pid_mask_20) != 0) {
+                  char nvs_rep[128];
+                  snprintf(nvs_rep, sizeof(nvs_rep), "NVS Saved Masks -> 01 00: 0x%08lX | 01 20: 0x%08lX",
+                    (unsigned long)id(saved_pid_mask_00), (unsigned long)id(saved_pid_mask_20));
+                  id(dev_web_report).publish_state(std::string(nvs_rep));
+                }
+            - wifi.enable:
+            - delay: 500ms
+            - lambda: 'start_bmp_screenshot_server();'
+          else:
+            - lambda: |-
+                id(dev_wifi_on) = false;
+                stop_bmp_screenshot_server();
+                lv_label_set_text(id(lbl_dev_wifi), "WIFI: OFF");
+                lv_obj_set_style_bg_color(id(btn_dev_wifi), lv_color_hex(0x161B22), 0);
+                lv_obj_set_style_border_color(id(btn_dev_wifi), lv_color_hex(0x8B949E), 0);
+                lv_obj_set_style_text_color(id(lbl_dev_wifi), lv_color_hex(0x8B949E), 0);
+                lv_label_set_text(id(dev_console_lbl), "Wi-Fi AP & BMP Screenshot server STOPPED.");
+            - wifi.disable:
+
+interval:
+  - interval: 50ms
+    then:
+      - if:
+          condition:
+            lambda: 'return id(dev_wifi_on);'
+          then:
+            - lambda: 'service_bmp_screenshot_capture();'
+
+  - interval: 200ms
+    then:
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 98 && id(dev_running);'
+          then:
+            - lambda: |-
+                int idx = id(dev_test_idx);
+                char buf[380];
+                if (idx == 0) {
+                  uint32_t m0 = id(dev_pid_mask_00);
+                  uint32_t m2 = id(dev_pid_mask_20);
+                  bool has_06 = (m0 & (1UL << (32 - 0x06))) != 0;
+                  bool has_07 = (m0 & (1UL << (32 - 0x07))) != 0;
+                  bool has_0b = (m0 & (1UL << (32 - 0x0B))) != 0;
+                  bool has_0e = (m0 & (1UL << (32 - 0x0E))) != 0;
+                  bool has_0f = (m0 & (1UL << (32 - 0x0F))) != 0;
+                  bool has_10 = (m0 & (1UL << (32 - 0x10))) != 0;
+                  bool has_11 = (m0 & (1UL << (32 - 0x11))) != 0;
+                  bool has_14 = (m0 & (1UL << (32 - 0x14))) != 0;
+                  bool has_24 = (m2 & (1UL << (32 - (0x24 - 0x20)))) != 0;
+                  bool has_34 = (m2 & (1UL << (32 - (0x34 - 0x20)))) != 0;
+
+                  if (!id(dev_pid_got_00) && !id(dev_pid_got_20)) {
+                    snprintf(buf, sizeof(buf),
+                      "No response yet from 0x7E8.\n"
+                      "Check CAN bus / ignition ON and press [RUN / RETRY].");
+                  } else {
+                    lv_label_set_text(id(dev_status_badge), "ECU REPLY OK");
+                    lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x3FB950), 0);
+                    snprintf(buf, sizeof(buf),
+                      "01 00 Mask: 0x%08lX | 01 20 Mask: 0x%08lX\n"
+                      "STFT(06):%s  LTFT(07):%s  MAP(0B):%s\n"
+                      "IGN(0E):%s   IAT(0F):%s   MAF(10):%s\n"
+                      "TPS(11):%s   O2_14:%s    WB_24:%s  WB_34:%s\n\n"
+                      "Operator: Verify PIDs & press [CONFIRM OK].",
+                      (unsigned long)m0, (unsigned long)m2,
+                      has_06 ? "YES" : "NO", has_07 ? "YES" : "NO", has_0b ? "YES" : "NO",
+                      has_0e ? "YES" : "NO", has_0f ? "YES" : "NO", has_10 ? "YES" : "NO",
+                      has_11 ? "YES" : "NO", has_14 ? "YES" : "NO", has_24 ? "YES" : "NO", has_34 ? "YES" : "NO");
+                  }
+                  lv_label_set_text(id(dev_console_lbl), buf);
+                } else if (idx == 1) {
+                  uint8_t f = id(dev_io_flags);
+                  bool brk = (f & 0x01) != 0;
+                  bool clt = (f & 0x02) != 0;
+                  bool rev = (f & 0x04) != 0;
+                  bool hi  = (f & 0x08) != 0;
+                  if (f == 0x0F) {
+                    lv_label_set_text(id(dev_status_badge), "ALL DETECTED");
+                    lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x3FB950), 0);
+                  }
+                  snprintf(buf, sizeof(buf),
+                    "Live Switch Detection (perform each action):\n\n"
+                    "  [%s] BRAKE PEDAL   (0x35C)\n"
+                    "  [%s] CLUTCH PEDAL  (0x35C)\n"
+                    "  [%s] REVERSE GEAR  (0x212)\n"
+                    "  [%s] HIGH BEAM     (0x5DE)\n\n"
+                    "Operator: Press [CONFIRM OK] when satisfied.",
+                    brk ? " OK " : "WAIT",
+                    clt ? " OK " : "WAIT",
+                    rev ? " OK " : "WAIT",
+                    hi  ? " OK " : "WAIT");
+                  lv_label_set_text(id(dev_console_lbl), buf);
+                } else if (idx == 2) {
+                  snprintf(buf, sizeof(buf),
+                    "0x66A RAW: %s\n"
+                    "  -> Fuel Counter (B3): %d  | Delta/500ms: %d\n\n"
+                    "0x212 RAW: %s  | Batt (0x6F8 B2): %.2f V\n"
+                    "  -> Alt Load (B0): %d%%  | Alt Power (B4): %d W\n\n"
+                    "Operator: Press [CONFIRM OK] to continue.",
+                    id(dev_raw_66a).c_str(),
+                    id(fuel_inst_raw), id(dev_fuel_delta),
+                    id(dev_raw_212).c_str(), id(battery_volt),
+                    id(eng_alt_pct), id(eng_alt_watts));
+                  lv_label_set_text(id(dev_console_lbl), buf);
+                } else if (idx == 4) {
+                  std::string list_txt = "Detected CAN IDs since boot (" + std::to_string(can_db.size()) + "):\n\n";
+                  int col = 0;
+                  char id_buf[16];
+                  for (const auto &kv : can_db) {
+                    snprintf(id_buf, sizeof(id_buf), "0x%03" PRIX32, kv.first);
+                    list_txt += id_buf;
+                    col++;
+                    if (col >= 6) {
+                      list_txt += "\n";
+                      col = 0;
+                    } else {
+                      list_txt += "  ";
+                    }
+                  }
+                  if (can_db.empty()) {
+                    list_txt += "(No frames received yet)";
+                  }
+                  lv_label_set_text(id(dev_console_lbl), list_txt.c_str());
+                } else if (idx == 5) {
+                  id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00});
+                  auto fmt_cm = [](int d, char* out) {
+                    if (d >= 254 || d < 0) snprintf(out, 8, "---");
+                    else snprintf(out, 8, "%3dcm", d);
+                  };
+                  char s_rol[8], s_ril[8], s_rir[8], s_ror[8], s_min[8];
+                  fmt_cm(id(dev_upa_rol), s_rol);
+                  fmt_cm(id(dev_upa_ril), s_ril);
+                  fmt_cm(id(dev_upa_rir), s_rir);
+                  fmt_cm(id(dev_upa_ror), s_ror);
+                  fmt_cm(id(dev_upa_min), s_min);
+
+                  snprintf(buf, sizeof(buf),
+                    "UPA Rear Sensors (0x74E -> 0x76E, cmd 21 02):\n\n"
+                    "  ROL (Left Out):  %s   |  RIL (Left In):  %s\n"
+                    "  ROR (Right Out): %s   |  RIR (Right In): %s\n\n"
+                    "  CLOSEST DISTANCE: %s\n"
+                    "  RAW: %s",
+                    s_rol, s_ril, s_ror, s_rir, s_min, id(dev_upa_raw).c_str());
+                  lv_label_set_text(id(dev_console_lbl), buf);
+                }
+
+canbus:
+  - id: !extend laguna_can
+    on_frame:
+      - can_id: 0x7E8
+        then:
+          - lambda: |-
+              if (id(active_page) != 98) return;
+              if (x.size() >= 7 && x.at(1) == 0x41) {
+                uint32_t mask = ((uint32_t)x.at(3) << 24) |
+                                ((uint32_t)x.at(4) << 16) |
+                                ((uint32_t)x.at(5) << 8)  |
+                                (uint32_t)x.at(6);
+                if (x.at(2) == 0x00) {
+                  id(dev_pid_mask_00) = mask;
+                  id(dev_pid_got_00) = true;
+                } else if (x.at(2) == 0x20) {
+                  id(dev_pid_mask_20) = mask;
+                  id(dev_pid_got_20) = true;
+                }
+              }
+
+      - can_id: 0x35C
+        then:
+          - lambda: |-
+              if (id(active_page) != 98) return;
+              id(last_can_rx) = millis();
+              if (can_dbc::decode_brake_switch(x)) id(dev_io_flags) |= 0x01;
+              if (can_dbc::decode_clutch_min_switch(x) || can_dbc::decode_clutch_max_switch(x)) id(dev_io_flags) |= 0x02;
+
+      - can_id: 0x212
+        then:
+          - lambda: |-
+              if (id(active_page) != 98) return;
+              id(last_can_rx) = millis();
+              id(eng_alt_pct) = can_dbc::decode_alternator_load_pct(x);
+              if (can_dbc::decode_gear_reverse(x)) id(dev_io_flags) |= 0x04;
+              id(eng_alt_watts) = can_dbc::decode_alternator_power_w(x);
+              char hex[24];
+              snprintf(hex, sizeof(hex), "%02X %02X %02X %02X %02X",
+                x.size() > 0 ? x.at(0) : 0, x.size() > 1 ? x.at(1) : 0,
+                x.size() > 2 ? x.at(2) : 0, x.size() > 3 ? x.at(3) : 0,
+                x.size() > 4 ? x.at(4) : 0);
+              id(dev_raw_212) = std::string(hex);
+
+      - can_id: 0x5DE
+        then:
+          - lambda: |-
+              if (id(active_page) != 98) return;
+              id(last_can_rx) = millis();
+              if (can_dbc::decode_high_beam(x)) id(dev_io_flags) |= 0x08;
+
+      - can_id: 0x66A
+        then:
+          - lambda: |-
+              if (id(active_page) != 98) return;
+              id(last_can_rx) = millis();
+              static int prev_c = -1;
+              if (x.size() >= 4) {
+                int c = can_dbc::decode_fuel_pulse_counter(x);
+                if (prev_c >= 0) {
+                  int d = (c - prev_c) & 0xFF;
+                  if (d <= 80) id(dev_fuel_delta) = d;
+                }
+                prev_c = c;
+                id(fuel_inst_raw) = c;
+              }
+              char hex[32];
+              snprintf(hex, sizeof(hex), "%02X %02X %02X %02X %02X %02X",
+                x.size() > 0 ? x.at(0) : 0, x.size() > 1 ? x.at(1) : 0,
+                x.size() > 2 ? x.at(2) : 0, x.size() > 3 ? x.at(3) : 0,
+                x.size() > 4 ? x.at(4) : 0, x.size() > 5 ? x.at(5) : 0);
+              id(dev_raw_66a) = std::string(hex);
+
+      - can_id: 0x6F8
+        then:
+          - lambda: |-
+              if (id(active_page) != 98) return;
+              id(last_can_rx) = millis();
+              float v = can_dbc::decode_battery_voltage_v(x);
+              if (v > 0.0f) id(battery_volt) = v;
+
+      - can_id: 0x76E
+        then:
+          - lambda: |-
+              if (id(active_page) != 98) return;
+              id(last_can_rx) = millis();
+              if (x.size() >= 8) {
+                char hex[36];
+                snprintf(hex, sizeof(hex), "%02X %02X %02X %02X %02X %02X %02X %02X",
+                  x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);
+                id(dev_upa_raw) = std::string(hex);
+
+                // ISO-TP First Frame for 0x61 0x02 (DataRead.UPAStatusFrame):
+                // x[0]=0x10, x[1]=len(0x11), x[2]=0x61 (B1), x[3]=0x02 (B2),
+                // x[4]=ROL (B3), x[5]=RIL (B4), x[6]=RIR (B5), x[7]=ROR (B6)
+                if ((x[0] & 0xF0) == 0x10 && x[2] == 0x61 && x[3] == 0x02) {
+                  id(dev_upa_rol) = x[4];
+                  id(dev_upa_ril) = x[5];
+                  id(dev_upa_rir) = x[6];
+                  id(dev_upa_ror) = x[7];
+                  // Send ISO-TP Flow Control (CTS) to receive Consecutive Frames (0x21, 0x22)
+                  id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+                }
+                // Consecutive Frame 1 (0x21): x[1] = firstbyte 7 = Rear_Calculated_Distance
+                else if (x[0] == 0x21) {
+                  id(dev_upa_min) = x[1];
+                }
+              }

@@ -1,0 +1,231 @@
+esphome:
+  name: laguna-jc3248w535
+  friendly_name: Laguna III LVGL Cockpit
+  includes:
+    - laguna-jc3248w535/laguna_can_dbc.h
+    - laguna-jc3248w535/can_analyzer.h
+    - laguna-jc3248w535/screenshot_bmp.h
+  on_boot:
+    - priority: 800
+      then:
+        - lambda: |-
+            gpio_hold_dis(GPIO_NUM_17);
+            gpio_deep_sleep_hold_dis();
+    - priority: -200
+      then:
+        - light.turn_on:
+            id: backlight
+            brightness: 65%
+        - delay: 100ms
+        - lambda: |-
+            // Replace default scale labels with 0..7 (x1000 RPM)
+            static const char * rpm_labels[] = {"0", "1", "2", "3", "4", "5", "6", "7", NULL};
+            uint32_t cnt = lv_obj_get_child_count(id(rpm_meter));
+            for (uint32_t i = 0; i < cnt; i++) {
+              lv_obj_t * child = lv_obj_get_child(id(rpm_meter), i);
+              if (lv_obj_check_type(child, &lv_scale_class)) {
+                lv_scale_set_text_src(child, rpm_labels);
+                lv_obj_invalidate(child);
+              }
+            }
+            // Initialize 6-slot CAN sniffer grid cells and restore saved IDs
+            init_slot_grid_cells(0, id(grid_0));
+            init_slot_grid_cells(1, id(grid_1));
+            init_slot_grid_cells(2, id(grid_2));
+            init_slot_grid_cells(3, id(grid_3));
+            init_slot_grid_cells(4, id(grid_4));
+            init_slot_grid_cells(5, id(grid_5));
+            preload_saved_ids(id(selected_ids));
+            id(sync_all_dropdowns)->execute();
+            id(run_boot_sweep)->execute();
+
+            // Increase swipe threshold to 135px so bumpy-road taps don't trigger page switches
+            lv_indev_t * indev = lv_indev_get_next(NULL);
+            while (indev != NULL) {
+              if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER) {
+                lv_indev_set_gesture_min_distance(indev, 135);
+              }
+              indev = lv_indev_get_next(indev);
+            }
+
+packages:
+  nav_manager: !include laguna-jc3248w535/packages/nav_manager.yaml
+  power_manager: !include laguna-jc3248w535/packages/power_manager.yaml
+  cockpit_sensors: !include laguna-jc3248w535/packages/cockpit_sensors.yaml
+  cockpit_ui: !include laguna-jc3248w535/packages/cockpit_ui.yaml
+  cockpit_logic: !include laguna-jc3248w535/packages/cockpit_logic.yaml
+  dynamics_ui: !include laguna-jc3248w535/packages/dynamics_ui.yaml
+  dynamics_logic: !include laguna-jc3248w535/packages/dynamics_logic.yaml
+  engine_ui: !include laguna-jc3248w535/packages/engine_ui.yaml
+  engine_logic: !include laguna-jc3248w535/packages/engine_logic.yaml
+  body_ui: !include laguna-jc3248w535/packages/body_ui.yaml
+  body_logic: !include laguna-jc3248w535/packages/body_logic.yaml
+  sniffer_logic: !include laguna-jc3248w535/packages/sniffer_logic.yaml
+  sniffer_ui: !include laguna-jc3248w535/packages/sniffer_ui.yaml
+  dev_ui: !include laguna-jc3248w535/packages/dev_ui.yaml
+  dev_logic: !include laguna-jc3248w535/packages/dev_logic.yaml
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  cpu_frequency: 240MHZ
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: boya
+    sdkconfig_options:
+      CONFIG_SPIRAM_MODE_OCT: "y"
+      CONFIG_SPIRAM_SPEED_80M: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: INFO
+
+deep_sleep:
+  id: deep_sleep_control
+  esp32_ext1_wakeup:
+    pins:
+      - number: GPIO18
+        allow_other_uses: true
+        mode:
+          input: true
+          pullup: true
+    mode: ANY_LOW
+
+globals:
+  - id: last_can_rx
+    type: uint32_t
+    initial_value: '0'
+
+i2c:
+  - id: touch_i2c
+    sda: GPIO4
+    scl: GPIO8
+    scan: false
+
+spi:
+  - id: display_qspi
+    type: quad
+    clk_pin: GPIO47
+    data_pins: [GPIO21, GPIO48, GPIO40, GPIO39]
+
+output:
+  - platform: ledc
+    pin: GPIO1
+    id: gpio_backlight_pwm
+
+light:
+  - platform: monochromatic
+    id: backlight
+    name: "Backlight"
+    output: gpio_backlight_pwm
+    default_transition_length: 500ms
+    restore_mode: ALWAYS_ON
+
+font:
+  - file: "gfonts://Roboto@700"
+    id: font_tiny
+    size: 12
+  - file: "gfonts://Roboto@700"
+    id: font_small
+    size: 14
+  - file: "gfonts://Montserrat@700"
+    id: font_sign
+    size: 16
+    glyphs: '0123456789.-+°%GVλLR/sbarNmHPWMAX: '
+  - file: "gfonts://Roboto@700"
+    id: font_card_val
+    size: 30
+  - file: "fonts/DSEG7Classic-Bold.ttf"
+    id: font_lcd_speed
+    size: 44
+    glyphs: "0123456789-"
+  - file: "fonts/DSEG7Classic-Bold.ttf"
+    id: font_lcd_gear
+    size: 32
+    glyphs: "0123456789nr-"
+  - file: "fonts/DSEG7Classic-Bold.ttf"
+    id: font_dot_rpm
+    size: 24
+    glyphs: "0123456789-"
+  - file: "fonts/materialdesignicons-webfont.ttf"
+    id: font_car_icons
+    size: 26
+    glyphs:
+      - "\U000F0D63"  # mdi-car-parking-lights (Position lights)
+      - "\U000F0C4A"  # mdi-car-light-dimmed (Low beam)
+      - "\U000F0C4C"  # mdi-car-light-high (High beam)
+      - "\U000F0C4B"  # mdi-car-light-fog (Front & Rear fog lights)
+      - "\U000F0D5F"  # mdi-car-brake-parking (Electric parking brake)
+      - "\U000F0D5E"  # mdi-car-brake-hold (Foot brake pedal)
+      - "\U000F0B6B"  # mdi-car-door (Open doors / tailgate)
+      - "\U000F0CC5"  # mdi-seatbelt (Unfastened seat belt warning)
+      - "\U000F1936"  # mdi-cog-play-outline (A/C compressor clutch engaged)
+      - "\U000F0D60"  # mdi-cruise-control (Cruise control)
+      - "\U000F190E"  # mdi-car-speed-limiter (Speed limiter)
+  - file: "fonts/materialdesignicons-webfont.ttf"
+    id: font_tile_icons
+    size: 22
+    glyphs:
+      - "\U000F0F29"  # mdi-snowflake-alert (Outside ice risk)
+      - "\U000F0E01"  # mdi-thermometer-alert (Coolant cold / overheat)
+      - "\U000F0083"  # mdi-battery-alert (Battery low / overcharge)
+      - "\U000F0298"  # mdi-gas-station (Fuel level)
+      - "\U000F1814"  # mdi-car-wrench (ECU fault / clear DTC button)
+      - "\U000F09C7"  # mdi-arrow-up-bold-outline (FreeShift UpShift)
+      - "\U000F0F40"  # mdi-car-shift-pattern (Gear indicator icon)
+      - "\U000F09BF"  # mdi-arrow-down-bold-outline (FreeShift DownShift)
+
+display:
+  - platform: mipi_spi
+    id: main_display
+    model: JC3248W535
+    spi_id: display_qspi
+    cs_pin:
+      number: 45
+      ignore_strapping_warning: true
+    data_rate: 40MHz
+    auto_clear_enabled: false
+    update_interval: never
+
+touchscreen:
+  - platform: axs15231
+    id: main_touch
+    i2c_id: touch_i2c
+    reset_pin: GPIO41
+    interrupt_pin:
+      number: GPIO3
+      ignore_strapping_warning: true
+
+lvgl:
+  displays:
+    - main_display
+  touchscreens:
+    - main_touch
+  rotation: 270
+  buffer_size: 100%
+  bg_color: 0x0D1117
+  id: lvgl_ui
+
+canbus:
+  - platform: esp32_can
+    id: laguna_can
+    tx_pin: GPIO17
+    rx_pin:
+      number: GPIO18
+      allow_other_uses: true
+    can_id: 0x7E0
+    bit_rate: 500kbps
+
+wifi:
+  enable_on_boot: false
+  ap:
+    ssid: "Laguna-Cockpit-Dev"
+    password: "laguna1234"
+
+web_server:
+  port: 80
+  local: true

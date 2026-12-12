@@ -1,0 +1,133 @@
+globals:
+  # 0 = main_page, 1 = dynamics_page, 2 = engine_page, 3 = body_page, 99 = sniffer_page (non-swipe)
+  - id: active_page
+    type: uint8_t
+    restore_value: no
+    initial_value: '0'
+  - id: last_nav_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+
+script:
+  # Updates bottom page indicator pills (hidden when in sniffer_page = 99)
+  - id: update_nav_dots
+    then:
+      - if:
+          condition:
+            lambda: 'return id(active_page) == 99;'
+          then:
+            - lvgl.widget.hide: nav_dots_bar
+          else:
+            - lvgl.widget.show: nav_dots_bar
+            - lambda: |-
+                uint8_t p = id(active_page);
+                lv_obj_set_style_bg_color(id(nav_dot_0), lv_color_hex(p == 0 ? 0x38BDF8 : 0x30363D), 0);
+                lv_obj_set_style_bg_color(id(nav_dot_1), lv_color_hex(p == 1 ? 0x38BDF8 : 0x30363D), 0);
+                lv_obj_set_style_bg_color(id(nav_dot_2), lv_color_hex(p == 2 ? 0x38BDF8 : 0x30363D), 0);
+                lv_obj_set_style_bg_color(id(nav_dot_3), lv_color_hex(p == 3 ? 0x38BDF8 : 0x30363D), 0);
+
+  # Navigate to a specific carousel page index (0..3)
+  - id: nav_go_to_page
+    parameters:
+      target_page: int
+      forward: bool
+    then:
+      - lambda: |-
+          id(active_page) = (uint8_t)target_page;
+      - if:
+          condition:
+            lambda: 'return target_page == 0;'
+          then:
+            - script.execute: reset_cockpit_ui
+      - script.execute: update_nav_dots
+      - if:
+          condition:
+            lambda: 'return target_page == 0;'
+          then:
+            - if:
+                condition:
+                  lambda: 'return forward;'
+                then:
+                  - lvgl.page.show: {id: main_page, animation: MOVE_LEFT, time: 200ms}
+                else:
+                  - lvgl.page.show: {id: main_page, animation: MOVE_RIGHT, time: 200ms}
+      - if:
+          condition:
+            lambda: 'return target_page == 1;'
+          then:
+            - if:
+                condition:
+                  lambda: 'return forward;'
+                then:
+                  - lvgl.page.show: {id: dynamics_page, animation: MOVE_LEFT, time: 200ms}
+                else:
+                  - lvgl.page.show: {id: dynamics_page, animation: MOVE_RIGHT, time: 200ms}
+      - if:
+          condition:
+            lambda: 'return target_page == 2;'
+          then:
+            - if:
+                condition:
+                  lambda: 'return forward;'
+                then:
+                  - lvgl.page.show: {id: engine_page, animation: MOVE_LEFT, time: 200ms}
+                else:
+                  - lvgl.page.show: {id: engine_page, animation: MOVE_RIGHT, time: 200ms}
+      - if:
+          condition:
+            lambda: 'return target_page == 3;'
+          then:
+            - if:
+                condition:
+                  lambda: 'return forward;'
+                then:
+                  - lvgl.page.show: {id: body_page, animation: MOVE_LEFT, time: 200ms}
+                else:
+                  - lvgl.page.show: {id: body_page, animation: MOVE_RIGHT, time: 200ms}
+
+  # Swipe Left -> Next page in carousel (0 -> 1 -> 2 -> 3 -> 0)
+  - id: nav_next_page
+    then:
+      - lambda: |-
+          if (id(active_page) == 99) return;
+          uint32_t now = millis();
+          if (now - id(last_nav_ms) < 500) return;
+          id(last_nav_ms) = now;
+          lv_indev_t * indev = lv_indev_active();
+          if (indev != nullptr) lv_indev_wait_release(indev);
+          int next = (id(active_page) + 1) % 4;
+          id(nav_go_to_page)->execute(next, true);
+
+  # Swipe Right -> Previous page in carousel (0 -> 3 -> 2 -> 1 -> 0)
+  - id: nav_prev_page
+    then:
+      - lambda: |-
+          if (id(active_page) == 99) return;
+          uint32_t now = millis();
+          if (now - id(last_nav_ms) < 500) return;
+          id(last_nav_ms) = now;
+          lv_indev_t * indev = lv_indev_active();
+          if (indev != nullptr) lv_indev_wait_release(indev);
+          int prev = (id(active_page) + 3) % 4;
+          id(nav_go_to_page)->execute(prev, false);
+
+lvgl:
+  top_layer:
+    widgets:
+      # 4-page bottom indicator bar (y: 315)
+      - obj:
+          id: nav_dots_bar
+          x: 194
+          y: 315
+          width: 92
+          height: 4
+          bg_opa: TRANSP
+          border_width: 0
+          pad_all: 0
+          clickable: false
+          widgets:
+            - obj: {id: nav_dot_0, x: 0, y: 0, width: 18, height: 3, radius: 2, border_width: 0, bg_color: 0x38BDF8}
+            - obj: {id: nav_dot_1, x: 24, y: 0, width: 18, height: 3, radius: 2, border_width: 0, bg_color: 0x30363D}
+            - obj: {id: nav_dot_2, x: 48, y: 0, width: 18, height: 3, radius: 2, border_width: 0, bg_color: 0x30363D}
+            - obj: {id: nav_dot_3, x: 72, y: 0, width: 18, height: 3, radius: 2, border_width: 0, bg_color: 0x30363D}

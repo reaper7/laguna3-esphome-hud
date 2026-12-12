@@ -1,0 +1,442 @@
+globals:
+  # Telemetry values
+  - id: temp_ext
+    type: int
+    initial_value: '-99'
+  - id: temp_coolant
+    type: int
+    initial_value: '-99'
+  - id: battery_volt
+    type: float
+    initial_value: '0.0'
+  - id: fuel_liters
+    type: float
+    initial_value: '-1.0'
+  - id: engine_rpm
+    type: int
+    initial_value: '0'
+  - id: vehicle_speed
+    type: int
+    initial_value: '0'
+  - id: engine_load_pct
+    type: int
+    initial_value: '0'
+  - id: pedal_req_pct
+    type: int
+    initial_value: '0'
+  - id: freeshift_dir
+    type: int
+    initial_value: '0'
+
+  # Transmission and clutch switch states (from canv_v91.04: 0x212 & 0x35C)
+  - id: gear_neutral
+    type: bool
+    initial_value: 'false'
+  - id: gear_reverse
+    type: bool
+    initial_value: 'false'
+  - id: clutch_pressed
+    type: bool
+    initial_value: 'false'
+
+  # Lighting states (from canv_v91.04: 0x5DE)
+  - id: light_pos_only
+    type: bool
+    initial_value: 'false'
+  - id: light_low
+    type: bool
+    initial_value: 'false'
+  - id: light_high
+    type: bool
+    initial_value: 'false'
+  - id: light_fog_front
+    type: bool
+    initial_value: 'false'
+  - id: light_fog_rear
+    type: bool
+    initial_value: 'false'
+  - id: ac_clutch_on
+    type: bool
+    initial_value: 'false'
+  - id: cruise_state_raw
+    type: uint8_t
+    initial_value: '0'
+
+  # Combined indicator states (Parking + Foot brake, Doors + Seatbelt)
+  - id: park_brake_on
+    type: bool
+    initial_value: 'false'
+  - id: foot_brake_on
+    type: bool
+    initial_value: 'false'
+  - id: doors_open
+    type: bool
+    initial_value: 'false'
+  - id: seatbelt_warn
+    type: bool
+    initial_value: 'false'
+
+  # Ambient light sensor state (from canv_v91.04: 0x5EE B5 bit 0x80 LightSensorStatus)
+  - id: is_night_mode
+    type: bool
+    initial_value: 'false'
+
+  # UDS DTC diagnostic state
+  - id: dtc_found
+    type: bool
+    initial_value: 'false'
+  - id: dtc_ignored
+    type: bool
+    initial_value: 'false'
+  - id: dtc_code_str
+    type: std::string
+    initial_value: '""'
+  - id: dtc_checked_boot
+    type: bool
+    initial_value: 'false'
+  - id: engine_was_running
+    type: bool
+    initial_value: 'false'
+
+  # Rear Park Assist (UPA 0x74E -> 0x76E) state
+  - id: upa_rev_confirmed
+    type: bool
+    initial_value: 'false'
+  - id: upa_rol_cm
+    type: int
+    initial_value: '255'
+  - id: upa_ril_cm
+    type: int
+    initial_value: '255'
+  - id: upa_rir_cm
+    type: int
+    initial_value: '255'
+  - id: upa_ror_cm
+    type: int
+    initial_value: '255'
+  - id: upa_min_cm
+    type: int
+    initial_value: '255'
+
+  # 4-mode Fuel / Consumption / Range tile state (0=FUEL [L], 1=INST [L/100km or L/h], 2=AVG [L/100km], 3=RANGE [km])
+  - id: fuel_tile_mode
+    type: int
+    initial_value: '0'
+  - id: fuel_low_flag
+    type: bool
+    initial_value: 'false'
+  - id: fuel_inst_raw
+    type: int
+    initial_value: '0'
+  - id: fuel_avg_l100
+    type: float
+    initial_value: '-1.0'
+  - id: fuel_range_km
+    type: int
+    initial_value: '-1'
+
+  # Incremented when returning to main_page to force full widget redraw on next CAN frame
+  - id: ui_refresh_epoch
+    type: uint8_t
+    initial_value: '0'
+
+  # True during the 2-second startup gauge sweep animation
+  - id: boot_sweep_active
+    type: bool
+    initial_value: 'true'
+
+sensor:
+  - platform: template
+    name: "Laguna Vehicle Speed"
+    id: sensor_vehicle_speed
+    unit_of_measurement: "km/h"
+    icon: "mdi:speedometer"
+    accuracy_decimals: 0
+    update_interval: 500ms
+    lambda: 'return (float)id(vehicle_speed);'
+
+  - platform: template
+    name: "Laguna Engine RPM"
+    id: sensor_engine_rpm
+    unit_of_measurement: "RPM"
+    icon: "mdi:engine"
+    accuracy_decimals: 0
+    update_interval: 500ms
+    lambda: 'return (float)id(engine_rpm);'
+
+  # Gear state encoding (100ms update):
+  # -1 = Reverse ('r'), 0 = Neutral ('n'), -2 = Declutched / Idle ('-'), 1..6 = Forward gears
+  - platform: template
+    name: "Laguna Current Gear"
+    id: sensor_current_gear
+    icon: "mdi:car-shift-pattern"
+    accuracy_decimals: 0
+    update_interval: 100ms
+    lambda: |-
+      static int confirmed_gear = 0;
+      static int candidate_gear = 0;
+      static uint8_t confirm_count = 0;
+      static uint8_t neutral_ticks = 0;
+      static uint8_t clutch_ticks = 0;
+      static uint8_t post_clutch_wait = 0;
+      static int last_shift_hint = 0;
+      static float prev_k = 0.0f;
+
+      float rpm = (float)id(engine_rpm);
+      float spd = (float)id(vehicle_speed);
+
+      // 1. Reverse gear: instant response (highest priority)
+      if (id(gear_reverse)) {
+        confirmed_gear = -1;
+        candidate_gear = -1;
+        confirm_count = 0;
+        neutral_ticks = 0;
+        clutch_ticks = 0;
+        post_clutch_wait = 0;
+        return -1;
+      }
+
+      // 2. Neutral switch: instant when stopped, 400ms debounce while moving to ignore quick shifts
+      if (id(gear_neutral)) {
+        neutral_ticks++;
+        if (spd < 3.0f || neutral_ticks >= 4) {
+          confirmed_gear = 0;
+          candidate_gear = 0;
+          confirm_count = 0;
+          clutch_ticks = 0;
+          post_clutch_wait = 0;
+          return 0;
+        }
+        return confirmed_gear;
+      } else {
+        neutral_ticks = 0;
+      }
+
+      // 3. Clutch pressed: keep previous gear briefly (700ms) instead of flashing '-'
+      if (id(clutch_pressed)) {
+        if (clutch_ticks == 0 && id(freeshift_dir) != 0) {
+          last_shift_hint = id(freeshift_dir);
+        }
+        clutch_ticks++;
+        post_clutch_wait = 1;
+        confirm_count = 0;
+        if (clutch_ticks < 7 && confirmed_gear >= 1 && confirmed_gear <= 6) {
+          return confirmed_gear;
+        }
+        confirmed_gear = -2;
+        return -2;
+      } else {
+        clutch_ticks = 0;
+      }
+
+      // 4. Wait briefly after clutch release so engine RPM settles on the new gear
+      if (post_clutch_wait > 0) {
+        post_clutch_wait--;
+        if (confirmed_gear >= 1 && confirmed_gear <= 6) {
+          return confirmed_gear;
+        }
+      }
+
+      // 5. Compute forward gear (1..6) using raw RPM/Speed ratio (TL4 6-speed M4R ratios)
+      int raw_gear = -2;
+      if (spd >= 6.0f && rpm >= 700.0f) {
+        float k = rpm / spd;
+        bool ratio_stable = (prev_k > 0.0f) && (fabsf(k - prev_k) < 6.5f);
+        prev_k = k;
+
+        if (!ratio_stable && confirmed_gear >= 1 && confirmed_gear <= 6) {
+          return confirmed_gear;
+        }
+
+        // Tuned thresholds for Laguna III 2.0 M4R TL4 gearbox
+        if (k > 92.0f) raw_gear = 1;
+        else if (k >= 55.5f) raw_gear = 2;
+        else if (k >= 44.0f) raw_gear = 3;
+        else if (k >= 35.5f) raw_gear = 4;
+        else if (k >= 29.0f) raw_gear = 5;
+        else if (k >= 21.0f) raw_gear = 6;
+      } else {
+        prev_k = 0.0f;
+      }
+
+      if (raw_gear <= 0) {
+        confirmed_gear = -2;
+        candidate_gear = -2;
+        confirm_count = 0;
+        last_shift_hint = 0;
+        return -2;
+      }
+
+      if (raw_gear == confirmed_gear) {
+        candidate_gear = raw_gear;
+        confirm_count = 0;
+        last_shift_hint = 0;
+      } else {
+        // Balanced confirmation: 100ms (after 100ms post-clutch settle) if matching FreeShift hint, else 200ms
+        uint8_t req_ticks = 2;
+        if ((last_shift_hint == 1 && raw_gear > confirmed_gear) ||
+            (last_shift_hint == 2 && raw_gear < confirmed_gear)) {
+          req_ticks = 1;
+        }
+        if (raw_gear == candidate_gear) {
+          confirm_count++;
+          if (confirm_count >= req_ticks) {
+            confirmed_gear = raw_gear;
+            confirm_count = 0;
+            last_shift_hint = 0;
+          }
+        } else {
+          candidate_gear = raw_gear;
+          confirm_count = 1;
+        }
+      }
+
+      return confirmed_gear;
+
+script:
+  # Query stored/pending DTCs via UDS Service 0x19 (ReadDTCInformation) at standstill
+  - id: check_dtc_uds
+    then:
+      - if:
+          condition:
+            lambda: 'return id(vehicle_speed) == 0 && id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1500);'
+          then:
+            - lambda: 'id(dtc_ignored) = false;'
+            - canbus.send:
+                canbus_id: laguna_can
+                can_id: 0x7E0
+                data: [0x03, 0x19, 0x02, 0x3B, 0x00, 0x00, 0x00, 0x00]
+
+  # Clear all DTCs via UDS Service 0x14 (ClearDiagnosticInformation) only when vehicle is stopped & engine is off
+  - id: clear_dtc_uds
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(vehicle_speed) == 0 &&
+                     id(dtc_found) &&
+                     id(last_can_rx) > 0 &&
+                     (millis() - id(last_can_rx) < 1500);
+          then:
+            - if:
+                condition:
+                  lambda: 'return id(engine_rpm) > 0;'
+                then:
+                  - lambda: |-
+                      lv_label_set_text(id(dtc_msgbox_title), "TURN OFF ENGINE FIRST!");
+                      lv_obj_set_style_text_color(id(dtc_msgbox_title), lv_color_hex(0xF59E0B), 0);
+                else:
+                  - lambda: |-
+                      lv_label_set_text(id(dtc_msgbox_title), "CLEARING ECU...");
+                      lv_obj_set_style_text_color(id(dtc_msgbox_title), lv_color_hex(0x38BDF8), 0);
+                      lv_label_set_text(id(dtc_msgbox_body), "Sending UDS 0x14 Clear Request...");
+                  - canbus.send:
+                      canbus_id: laguna_can
+                      can_id: 0x7E0
+                      data: [0x04, 0x14, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00]
+                  - delay: 350ms
+                  - script.execute: check_dtc_uds
+
+  # Resets main cockpit UI widgets to idle state and forces immediate refresh on next CAN frames
+  - id: reset_cockpit_ui
+    then:
+      - lambda: |-
+          id(ui_refresh_epoch)++;
+          id(engine_rpm) = 0;
+          id(vehicle_speed) = 0;
+          id(engine_load_pct) = 0;
+          id(pedal_req_pct) = 0;
+          id(light_pos_only) = false;
+          id(light_low) = false;
+          id(light_high) = false;
+          id(light_fog_front) = false;
+          id(light_fog_rear) = false;
+          id(ac_clutch_on) = false;
+          id(cruise_state_raw) = 0;
+          id(park_brake_on) = false;
+          id(foot_brake_on) = false;
+          id(doors_open) = false;
+          id(seatbelt_warn) = false;
+
+          lv_obj_set_style_text_color(id(speed_label), lv_color_hex(0xF0F6FC), 0);
+          lv_obj_set_hidden(id(speed_limit_sign), true);
+
+          lv_label_set_text(id(lbl_low), "\xF3\xB0\xB1\x8A");
+          lv_obj_set_style_bg_color(id(pill_low), lv_color_hex(0x161B22), 0);
+          lv_obj_set_style_border_color(id(pill_low), lv_color_hex(0x8B949E), 0);
+          lv_obj_set_style_text_color(id(lbl_low), lv_color_hex(0x484F58), 0);
+
+          lv_obj_set_style_bg_color(id(pill_high), lv_color_hex(0x161B22), 0);
+          lv_obj_set_style_border_color(id(pill_high), lv_color_hex(0x8B949E), 0);
+          lv_obj_set_style_text_color(id(lbl_high), lv_color_hex(0x484F58), 0);
+
+          lv_obj_set_style_bg_color(id(pill_fog_front), lv_color_hex(0x161B22), 0);
+          lv_obj_set_style_border_color(id(pill_fog_front), lv_color_hex(0x8B949E), 0);
+          lv_obj_set_style_text_color(id(lbl_fog_front), lv_color_hex(0x484F58), 0);
+
+          lv_obj_set_style_bg_color(id(pill_fog_rear), lv_color_hex(0x161B22), 0);
+          lv_obj_set_style_border_color(id(pill_fog_rear), lv_color_hex(0x8B949E), 0);
+          lv_obj_set_style_text_color(id(lbl_fog_rear), lv_color_hex(0x484F58), 0);
+
+          lv_label_set_text(id(lbl_brake), "\xF3\xB0\xB5\x9F");
+          lv_obj_set_style_bg_color(id(pill_brake), lv_color_hex(0x161B22), 0);
+          lv_obj_set_style_border_color(id(pill_brake), lv_color_hex(0x8B949E), 0);
+          lv_obj_set_style_text_color(id(lbl_brake), lv_color_hex(0x484F58), 0);
+
+          lv_label_set_text(id(lbl_doors), "\xF3\xB0\xAD\xAB");
+          lv_obj_set_style_bg_color(id(pill_doors), lv_color_hex(0x161B22), 0);
+          lv_obj_set_style_border_color(id(pill_doors), lv_color_hex(0x8B949E), 0);
+          lv_obj_set_style_text_color(id(lbl_doors), lv_color_hex(0x484F58), 0);
+
+          lv_obj_set_style_bg_color(id(pill_ac_clutch), lv_color_hex(0x161B22), 0);
+          lv_obj_set_style_border_color(id(pill_ac_clutch), lv_color_hex(0x8B949E), 0);
+          lv_obj_set_style_text_color(id(lbl_ac_clutch), lv_color_hex(0x484F58), 0);
+
+          lv_label_set_text(id(lbl_cruise), "\xF3\xB0\xB5\xA0");
+          lv_obj_set_style_bg_color(id(pill_cruise), lv_color_hex(0x161B22), 0);
+          lv_obj_set_style_border_color(id(pill_cruise), lv_color_hex(0x8B949E), 0);
+          lv_obj_set_style_text_color(id(lbl_cruise), lv_color_hex(0x484F58), 0);
+
+          lv_obj_set_style_text_color(id(lbl_shift_up), lv_color_hex(0x242C38), 0);
+          lv_obj_set_style_text_color(id(lbl_shift_down), lv_color_hex(0x242C38), 0);
+
+  # 1.5-second startup needle sweep (0 -> max -> 0) for RPM meter, digital RPM, and speedometer
+  - id: run_boot_sweep
+    then:
+      - repeat:
+          count: 45
+          then:
+            - if:
+                condition:
+                  lambda: 'return id(boot_sweep_active) && id(active_page) == 0;'
+                then:
+                  - lvgl.indicator.update:
+                      id: rpm_needle
+                      value: !lambda |-
+                        // iteration goes 0..44 (22 up, 22 down -> ~1.5s total)
+                        int step = iteration;
+                        float phase = (step <= 22) ? (step / 22.0f) : ((44 - step) / 22.0f);
+                        float eased = 0.5f * (1.0f - cosf(phase * 3.1415926f));
+                        return (int)(eased * 7000.0f + 0.5f);
+                  - lambda: |-
+                      int step = iteration;
+                      float phase = (step <= 22) ? (step / 22.0f) : ((44 - step) / 22.0f);
+                      float eased = 0.5f * (1.0f - cosf(phase * 3.1415926f));
+
+                      int sweep_rpm = (((int)(eased * 7000.0f + 5.0f)) / 10) * 10;
+                      int sweep_spd = (int)(eased * 260.0f + 0.5f);
+
+                      char rpm_buf[16];
+                      snprintf(rpm_buf, sizeof(rpm_buf), "%d", sweep_rpm);
+                      lv_label_set_text(id(rpm_label), rpm_buf);
+
+                      uint32_t col = (sweep_rpm >= 6000) ? 0xF85149 : ((sweep_rpm >= 4500) ? 0xF59E0B : 0x3FB950);
+                      lv_obj_set_style_text_color(id(rpm_label), lv_color_hex(col), 0);
+
+                      char spd_buf[16];
+                      snprintf(spd_buf, sizeof(spd_buf), "%d", sweep_spd);
+                      lv_label_set_text(id(speed_label), spd_buf);
+                  - delay: 33ms
+      - lambda: |-
+          id(boot_sweep_active) = false;
+

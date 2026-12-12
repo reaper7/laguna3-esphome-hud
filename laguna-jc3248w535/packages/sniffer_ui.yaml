@@ -1,0 +1,489 @@
+lvgl:
+  pages:
+    - id: sniffer_page
+      bg_color: 0x0D1117
+      pad_all: 4
+      layout:
+        type: flex
+        flex_flow: column
+        pad_row: 3
+      widgets:
+        # ================= SLOT 0 =================
+        - obj:
+            width: 100%
+            height: 42
+            bg_color: 0x0D1117
+            border_width: 0
+            pad_all: 0
+            layout:
+              type: flex
+              flex_flow: row
+              pad_column: 5
+            widgets:
+              - dropdown:
+                  id: dd_0
+                  width: 78
+                  height: 42
+                  bg_color: 0x161B22
+                  text_color: 0xF0F6FC
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  text_font: montserrat_14
+                  options: "---"
+                  on_value:
+                    - script.execute:
+                        id: on_slot_selected
+                        slot: 0
+              - obj:
+                  id: grid_0
+                  width: 314
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  pad_all: 0
+                  scrollable: false
+              - button:
+                  width: 68
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  on_click:
+                    - lambda: 'clear_frame_diff(id(selected_ids)[0]); update_slot_ui(0, id(selected_ids)[0]);'
+                  widgets:
+                    - label:
+                        text: "CLR"
+                        text_color: 0x8B949E
+                        text_font: montserrat_14
+                        align: center
+
+        # ================= SLOT 1 =================
+        - obj:
+            width: 100%
+            height: 42
+            bg_color: 0x0D1117
+            border_width: 0
+            pad_all: 0
+            layout:
+              type: flex
+              flex_flow: row
+              pad_column: 5
+            widgets:
+              - dropdown:
+                  id: dd_1
+                  width: 78
+                  height: 42
+                  bg_color: 0x161B22
+                  text_color: 0xF0F6FC
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  text_font: montserrat_14
+                  options: "---"
+                  on_value:
+                    - script.execute:
+                        id: on_slot_selected
+                        slot: 1
+              - obj:
+                  id: grid_1
+                  width: 314
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  pad_all: 0
+                  scrollable: false
+              - button:
+                  width: 68
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  on_click:
+                    - lambda: 'clear_frame_diff(id(selected_ids)[1]); update_slot_ui(1, id(selected_ids)[1]);'
+                  widgets:
+                    - label:
+                        text: "CLR"
+                        text_color: 0x8B949E
+                        text_font: montserrat_14
+                        align: center
+
+        # ================= SLOT 2 =================
+        - obj:
+            width: 100%
+            height: 42
+            bg_color: 0x0D1117
+            border_width: 0
+            pad_all: 0
+            layout:
+              type: flex
+              flex_flow: row
+              pad_column: 5
+            widgets:
+              - dropdown:
+                  id: dd_2
+                  width: 78
+                  height: 42
+                  bg_color: 0x161B22
+                  text_color: 0xF0F6FC
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  text_font: montserrat_14
+                  options: "---"
+                  on_value:
+                    - script.execute:
+                        id: on_slot_selected
+                        slot: 2
+              - obj:
+                  id: grid_2
+                  width: 314
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  pad_all: 0
+                  scrollable: false
+              - button:
+                  width: 68
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  on_click:
+                    - lambda: 'clear_frame_diff(id(selected_ids)[2]); update_slot_ui(2, id(selected_ids)[2]);'
+                  widgets:
+                    - label:
+                        text: "CLR"
+                        text_color: 0x8B949E
+                        text_font: montserrat_14
+                        align: center
+
+        # ================= SLOT 3 =================
+        - obj:
+            width: 100%
+            height: 42
+            bg_color: 0x0D1117
+            border_width: 0
+            pad_all: 0
+            layout:
+              type: flex
+              flex_flow: row
+              pad_column: 5
+            widgets:
+              - dropdown:
+                  id: dd_3
+                  width: 78
+                  height: 42
+                  bg_color: 0x161B22
+                  text_color: 0xF0F6FC
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  text_font: montserrat_14
+                  options: "---"
+                  on_value:
+                    - script.execute:
+                        id: on_slot_selected
+                        slot: 3
+              - obj:
+                  id: grid_3
+                  width: 314
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  pad_all: 0
+                  scrollable: false
+              - button:
+                  width: 68
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  on_click:
+                    - lambda: 'clear_frame_diff(id(selected_ids)[3]); update_slot_ui(3, id(selected_ids)[3]);'
+                  widgets:
+                    - label:
+                        text: "CLR"
+                        text_color: 0x8B949E
+                        text_font: montserrat_14
+                        align: center
+
+        # ================= SLOT 4 =================
+        - obj:
+            width: 100%
+            height: 42
+            bg_color: 0x0D1117
+            border_width: 0
+            pad_all: 0
+            layout:
+              type: flex
+              flex_flow: row
+              pad_column: 5
+            widgets:
+              - dropdown:
+                  id: dd_4
+                  width: 78
+                  height: 42
+                  bg_color: 0x161B22
+                  text_color: 0xF0F6FC
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  text_font: montserrat_14
+                  options: "---"
+                  on_value:
+                    - script.execute:
+                        id: on_slot_selected
+                        slot: 4
+              - obj:
+                  id: grid_4
+                  width: 314
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  pad_all: 0
+                  scrollable: false
+              - button:
+                  width: 68
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  on_click:
+                    - lambda: 'clear_frame_diff(id(selected_ids)[4]); update_slot_ui(4, id(selected_ids)[4]);'
+                  widgets:
+                    - label:
+                        text: "CLR"
+                        text_color: 0x8B949E
+                        text_font: montserrat_14
+                        align: center
+
+        # ================= SLOT 5 =================
+        - obj:
+            width: 100%
+            height: 42
+            bg_color: 0x0D1117
+            border_width: 0
+            pad_all: 0
+            layout:
+              type: flex
+              flex_flow: row
+              pad_column: 5
+            widgets:
+              - dropdown:
+                  id: dd_5
+                  width: 78
+                  height: 42
+                  bg_color: 0x161B22
+                  text_color: 0xF0F6FC
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  text_font: montserrat_14
+                  options: "---"
+                  on_value:
+                    - script.execute:
+                        id: on_slot_selected
+                        slot: 5
+              - obj:
+                  id: grid_5
+                  width: 314
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  pad_all: 0
+                  scrollable: false
+              - button:
+                  width: 68
+                  height: 42
+                  bg_color: 0x161B22
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 4
+                  on_click:
+                    - lambda: 'clear_frame_diff(id(selected_ids)[5]); update_slot_ui(5, id(selected_ids)[5]);'
+                  widgets:
+                    - label:
+                        text: "CLR"
+                        text_color: 0x8B949E
+                        text_font: montserrat_14
+                        align: center
+
+        # ================= BOTTOM NAVIGATION BAR =================
+        - obj:
+            width: 100%
+            height: 36
+            bg_color: 0x0D1117
+            border_width: 0
+            pad_all: 0
+            layout:
+              type: flex
+              flex_flow: row
+              pad_column: 6
+            widgets:
+              - button:
+                  width: 118
+                  height: 36
+                  bg_color: 0x1F6FEB
+                  border_width: 1
+                  border_color: 0x38BDF8
+                  radius: 6
+                  on_click:
+                    - lambda: |-
+                        id(active_page) = 0;
+                        clear_all_diffs();
+                    - script.execute: update_nav_dots
+                    - script.execute: reset_cockpit_ui
+                    - lvgl.page.show: main_page
+                  widgets:
+                    - label:
+                        text: "< COCKPIT"
+                        text_color: 0xFFFFFF
+                        text_font: font_small
+                        align: center
+              - button:
+                  width: 118
+                  height: 36
+                  bg_color: 0x261E10
+                  border_width: 1
+                  border_color: 0xD29922
+                  radius: 6
+                  on_click:
+                    - lambda: |-
+                        clear_all_diffs();
+                        for (int i = 0; i < 6; i++) update_slot_ui(i, id(selected_ids)[i]);
+                  widgets:
+                    - label:
+                        text: "CLR DIFF"
+                        text_color: 0xF59E0B
+                        text_font: font_small
+                        align: center
+              - button:
+                  width: 118
+                  height: 36
+                  bg_color: 0x3B0D11
+                  border_width: 1
+                  border_color: 0xF85149
+                  radius: 6
+                  on_click:
+                    - lvgl.widget.show: rst_confirm_overlay
+                  widgets:
+                    - label:
+                        text: "RST IDS"
+                        text_color: 0xFCA5A5
+                        text_font: font_small
+                        align: center
+              - button:
+                  width: 100
+                  height: 36
+                  bg_color: 0x132E1C
+                  border_width: 1
+                  border_color: 0x3FB950
+                  radius: 6
+                  on_click:
+                    - lambda: |-
+                        id(active_page) = 98;
+                        id(dev_test_idx) = 0;
+                    - script.execute: dev_init_test
+                    - lvgl.page.show: dev_page
+                  widgets:
+                    - label:
+                        text: "DEV"
+                        text_color: 0x3FB950
+                        text_font: font_small
+                        align: center
+
+  # ================= MODAL CONFIRMATION DIALOG FOR RST IDS (DEFAULT: NO) =================
+  top_layer:
+    widgets:
+      - obj:
+          id: rst_confirm_overlay
+          width: 100%
+          height: 100%
+          bg_color: 0x000000
+          bg_opa: 75%
+          border_width: 0
+          hidden: true
+          widgets:
+            - obj:
+                width: 340
+                height: 165
+                align: CENTER
+                bg_color: 0x161B22
+                border_width: 2
+                border_color: 0xF85149
+                radius: 12
+                pad_all: 12
+                widgets:
+                  - label:
+                      align: TOP_MID
+                      y: 2
+                      text_font: font_small
+                      text_color: 0xF85149
+                      text: "CONFIRM RESET"
+                  - label:
+                      align: CENTER
+                      y: -12
+                      width: 300
+                      text_align: CENTER
+                      text_font: font_small
+                      text_color: 0xF0F6FC
+                      text: "Clear all 6 saved CAN IDs?"
+                  # Default / highlighted safe button: NO (left)
+                  - button:
+                      id: btn_rst_no
+                      x: 16
+                      y: 96
+                      width: 132
+                      height: 40
+                      bg_color: 0x1F6FEB
+                      border_width: 2
+                      border_color: 0x38BDF8
+                      radius: 8
+                      state:
+                        focused: true
+                      on_click:
+                        - lvgl.widget.hide: rst_confirm_overlay
+                      widgets:
+                        - label:
+                            align: CENTER
+                            text_font: font_small
+                            text_color: 0xFFFFFF
+                            text: "NO"
+                  # Destructive confirmation button: YES (right)
+                  - button:
+                      id: btn_rst_yes
+                      x: 164
+                      y: 96
+                      width: 132
+                      height: 40
+                      bg_color: 0x3B0D11
+                      border_width: 1
+                      border_color: 0xF85149
+                      radius: 8
+                      on_click:
+                        - script.execute: reset_saved_ids
+                        - lvgl.widget.hide: rst_confirm_overlay
+                      widgets:
+                        - label:
+                            align: CENTER
+                            text_font: font_small
+                            text_color: 0xFCA5A5
+                            text: "YES"

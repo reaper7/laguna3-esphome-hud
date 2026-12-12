@@ -1,0 +1,397 @@
+lvgl:
+  pages:
+    - id: dynamics_page
+      bg_color: 0x0D1117
+      on_gesture:
+        - if:
+            condition:
+              lambda: 'return lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_LEFT;'
+            then:
+              - script.execute: nav_next_page
+        - if:
+            condition:
+              lambda: 'return lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_RIGHT;'
+            then:
+              - script.execute: nav_prev_page
+      widgets:
+        # ================= LEFT COLUMN (x: 8, w: 164, h: 300): 2D G-FORCE RADAR & YAW =================
+        - obj:
+            x: 8
+            y: 8
+            width: 164
+            height: 300
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 5
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "G-FORCE & YAW"
+              - obj:
+                  x: 12
+                  y: 26
+                  width: 140
+                  height: 140
+                  radius: 70
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x8B949E
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    - obj:
+                        x: 34
+                        y: 34
+                        width: 70
+                        height: 70
+                        radius: 35
+                        bg_opa: TRANSP
+                        border_width: 1
+                        border_color: 0x30363D
+                    - obj:
+                        x: 0
+                        y: 69
+                        width: 138
+                        height: 1
+                        bg_color: 0x30363D
+                        border_width: 0
+                    - obj:
+                        x: 69
+                        y: 0
+                        width: 1
+                        height: 138
+                        bg_color: 0x30363D
+                        border_width: 0
+                    - obj:
+                        id: dyn_g_dot
+                        x: 63
+                        y: 63
+                        width: 12
+                        height: 12
+                        radius: 6
+                        bg_color: 0x38BDF8
+                        border_width: 2
+                        border_color: 0xF0F6FC
+
+              - label:
+                  align: TOP_LEFT
+                  x: 10
+                  y: 178
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "LAT G:"
+              - label:
+                  id: dyn_lat_g_lbl
+                  align: TOP_RIGHT
+                  x: -8
+                  y: 174
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "0.00 G"
+
+              - label:
+                  align: TOP_LEFT
+                  x: 10
+                  y: 210
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "LON G:"
+              - label:
+                  id: dyn_lon_g_lbl
+                  align: TOP_RIGHT
+                  x: -8
+                  y: 206
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "0.00 G"
+
+              - label:
+                  align: TOP_LEFT
+                  x: 10
+                  y: 242
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "YAW:"
+              - label:
+                  id: dyn_yaw_lbl
+                  align: TOP_RIGHT
+                  x: -8
+                  y: 238
+                  text_font: font_sign
+                  text_color: 0x38BDF8
+                  text: "0.0 °/s"
+
+              - label:
+                  id: dyn_g_peak_lbl
+                  align: BOTTOM_MID
+                  y: -6
+                  text_font: font_sign
+                  text_color: 0x8B949E
+                  text: "MAX: 0.00 G"
+
+        # ================= MIDDLE COLUMN (x: 178, w: 146): TRACTION CTRL & 4 WHEELS =================
+        - obj:
+            x: 178
+            y: 8
+            width: 146
+            height: 86
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "TRACTION CTRL"
+              - led: {id: led_dyn_abs, x: 16, y: 27, width: 12, height: 12, color: 0x30363D, brightness: 255}
+              - label: {x: 34, y: 26, text_font: font_small, text_color: 0xF0F6FC, text: "ABS"}
+              - led: {id: led_dyn_asr, x: 78, y: 27, width: 12, height: 12, color: 0x30363D, brightness: 255}
+              - label: {x: 96, y: 26, text_font: font_small, text_color: 0xF0F6FC, text: "ASR"}
+              - led: {id: led_dyn_esp, x: 16, y: 55, width: 12, height: 12, color: 0x30363D, brightness: 255}
+              - label: {x: 34, y: 54, text_font: font_small, text_color: 0xF0F6FC, text: "ESP"}
+              - led: {id: led_dyn_msr, x: 78, y: 55, width: 12, height: 12, color: 0x30363D, brightness: 255}
+              - label: {x: 96, y: 54, text_font: font_small, text_color: 0xF0F6FC, text: "MSR"}
+
+        - obj:
+            x: 178
+            y: 100
+            width: 146
+            height: 208
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "WHEEL SPEEDS"
+              - obj: {x: 42, y: 52, width: 62, height: 3, bg_color: 0x8B949E, border_width: 0}
+              - obj: {x: 72, y: 52, width: 3, height: 92, bg_color: 0x8B949E, border_width: 0}
+              - obj: {x: 42, y: 142, width: 62, height: 3, bg_color: 0x8B949E, border_width: 0}
+              - obj: {id: wheel_fl_box, x: 24, y: 38, width: 18, height: 30, radius: 4, bg_color: 0x0D1117, border_width: 2, border_color: 0x3FB950}
+              - obj: {id: wheel_fr_box, x: 104, y: 38, width: 18, height: 30, radius: 4, bg_color: 0x0D1117, border_width: 2, border_color: 0x3FB950}
+              - obj: {id: wheel_rl_box, x: 24, y: 128, width: 18, height: 30, radius: 4, bg_color: 0x0D1117, border_width: 2, border_color: 0x3FB950}
+              - obj: {id: wheel_rr_box, x: 104, y: 128, width: 18, height: 30, radius: 4, bg_color: 0x0D1117, border_width: 2, border_color: 0x3FB950}
+              - label: {id: wheel_fl_lbl, x: 8, y: 74, width: 54, text_align: CENTER, text_font: font_sign, text_color: 0xF0F6FC, text: "0.0"}
+              - label: {id: wheel_fr_lbl, x: 84, y: 74, width: 54, text_align: CENTER, text_font: font_sign, text_color: 0xF0F6FC, text: "0.0"}
+              - label: {id: wheel_rl_lbl, x: 8, y: 164, width: 54, text_align: CENTER, text_font: font_sign, text_color: 0xF0F6FC, text: "0.0"}
+              - label: {id: wheel_rr_lbl, x: 84, y: 164, width: 54, text_align: CENTER, text_font: font_sign, text_color: 0xF0F6FC, text: "0.0"}
+
+        # ================= RIGHT COLUMN (x: 330, w: 142): STEERING & 3 PEDALS =================
+        - obj:
+            x: 330
+            y: 8
+            width: 142
+            height: 86
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_MID
+                  y: 3
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "STEERING ANGLE"
+              - label:
+                  id: dyn_steer_lbl
+                  align: TOP_MID
+                  y: 19
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "0°"
+              - bar:
+                  id: bar_dyn_steer
+                  x: 10
+                  y: 41
+                  width: 122
+                  height: 12
+                  min_value: -540
+                  max_value: 540
+                  value: 0
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x8B949E
+                  radius: 4
+                  indicator:
+                    bg_color: 0x38BDF8
+                    radius: 3
+              - label:
+                  id: dyn_steer_spd_lbl
+                  align: BOTTOM_MID
+                  y: -3
+                  text_font: font_sign
+                  text_color: 0x8B949E
+                  text: "0 °/s"
+
+        # Pedal 1: CLUTCH (Potentiometer 0x2F8 + Min/Max Travel LEDs 0x35C)
+        - obj:
+            x: 330
+            y: 100
+            width: 142
+            height: 66
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_LEFT
+                  x: 8
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "CLUTCH"
+              - label:
+                  id: dyn_clutch_lbl
+                  align: TOP_RIGHT
+                  x: -8
+                  y: 18
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "0%"
+              - led:
+                  id: led_clutch_min
+                  x: 8
+                  y: 44
+                  width: 11
+                  height: 11
+                  color: 0x30363D
+                  brightness: 255
+              - bar:
+                  id: bar_dyn_clutch
+                  x: 24
+                  y: 43
+                  width: 94
+                  height: 13
+                  min_value: 0
+                  max_value: 100
+                  value: 0
+                  anim_duration: 100ms
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 3
+                  indicator:
+                    bg_color: 0xA855F7
+                    radius: 2
+              - led:
+                  id: led_clutch_max
+                  x: 123
+                  y: 44
+                  width: 11
+                  height: 11
+                  color: 0x30363D
+                  brightness: 255
+
+        # Pedal 2: BRAKE (Stop Lamp LED 0x35C/0x352 + Hydraulic Pressure 0x352)
+        - obj:
+            x: 330
+            y: 171
+            width: 142
+            height: 66
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_LEFT
+                  x: 8
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "BRAKE"
+              - led:
+                  id: led_dyn_brake_sw
+                  x: 8
+                  y: 21
+                  width: 11
+                  height: 11
+                  color: 0x30363D
+                  brightness: 255
+              - label:
+                  id: dyn_brake_lbl
+                  align: TOP_RIGHT
+                  x: -8
+                  y: 18
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "0 bar"
+              - bar:
+                  id: bar_dyn_brake
+                  x: 8
+                  y: 43
+                  width: 126
+                  height: 13
+                  min_value: 0
+                  max_value: 120
+                  value: 0
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 3
+                  indicator:
+                    bg_color: 0xF85149
+                    radius: 2
+
+        # Pedal 3: THROTTLE (Accelerator Pedal Position 0x186)
+        - obj:
+            x: 330
+            y: 242
+            width: 142
+            height: 66
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 8
+            pad_all: 0
+            widgets:
+              - label:
+                  align: TOP_LEFT
+                  x: 8
+                  y: 4
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "THROTTLE"
+              - label:
+                  id: dyn_throttle_lbl
+                  align: TOP_RIGHT
+                  x: -8
+                  y: 18
+                  text_font: font_sign
+                  text_color: 0xF0F6FC
+                  text: "0%"
+              - bar:
+                  id: bar_dyn_throttle
+                  x: 8
+                  y: 43
+                  width: 126
+                  height: 13
+                  min_value: 0
+                  max_value: 100
+                  value: 0
+                  bg_color: 0x0D1117
+                  border_width: 1
+                  border_color: 0x30363D
+                  radius: 3
+                  indicator:
+                    bg_color: 0x3FB950
+                    radius: 2
