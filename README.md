@@ -165,3 +165,5 @@ On-device diagnostic and validation suite with an on-demand **Wi-Fi SoftAP (`Lag
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
 > **Disclaimer:** This software and hardware configuration is intended for educational and personal diagnostic purposes only. Use at your own risk. Connecting custom hardware to a vehicle's OBD2 / CAN-Bus network may interfere with vehicle systems if wired or configured improperly. The author assumes no responsibility or liability for any vehicle damage, malfunction, or safety issues arising from the use of this project. Always comply with local road safety regulations and never interact with the touchscreen while driving.
+
+* **Fonts:** `DSEG7Classic-Bold.ttf` by Keshikan (SIL OFL 1.1) and `materialdesignicons-webfont.ttf` by Pictogrammers (Apache 2.0 / SIL OFL 1.1).
