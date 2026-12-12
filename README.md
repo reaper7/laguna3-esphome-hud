@@ -1,5 +1,7 @@
 # Renault Laguna III (X91) 2.0 16V M4R — ESP32-S3 CAN-Bus Telemetry Cockpit
 
+🌐 **Language:** **English** | [🇵🇱 Polski (README_PL.md)](README_PL.md)
+
 A custom, high-contrast automotive digital cockpit and CAN-Bus diagnostic console designed for the **Renault Laguna III (X91) 2.0 16V M4R** (manual 6-speed TL4 gearbox, H7 halogen headlights, Rear Park Assist UPA). Built on **ESPHome** and **LVGL 9** for the **Guition JC3248W535C** (480×320 IPS capacitive touchscreen) connected directly to the vehicle's **500 kbps CAN-HS** network via an external CAN transceiver.
 
 ---
@@ -157,7 +159,7 @@ Top-down Grandtour estate body view paired with front and rear exterior lighting
 ### 6. Developer & Engineering Console (`dev_page`)
 ![Developer Console](doc/dev.jpg)
 
-On-device diagnostic and validation suite with an on-demand **Wi-Fi SoftAP (`Laguna-Cockpit-Dev`)** and thread-safe **HTTP BMP Screenshot Server (`http://192.168.4`)**.
+On-device diagnostic and validation suite with an on-demand **Wi-Fi SoftAP (`Laguna-Cockpit-Dev`)** and thread-safe **HTTP BMP Screenshot Server** (`192.168.4.1:8080/screenshot.bmp`).
 
 * **`DEV [1/6]` ECU M4R PID Scan:** Queries supported OBD2 PID bitmasks (`01 00` & `01 20`) and saves results to NVS.
 * **`DEV [2/6]` Pedals & Switches:** Live verification of Brake (`0x35C`), Clutch (`0x35C`), Reverse (`0x212`), and High Beam (`0x5DE`).
