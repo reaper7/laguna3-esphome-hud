@@ -168,6 +168,50 @@ On-device diagnostic and validation suite with an on-demand **Wi-Fi SoftAP (`Lag
 
 ---
 
+## CAN-HS Frame & Signal Reference
+
+Complete specification of all **500 kbps CAN-HS** (11-bit standard identifier, Big-Endian / Motorola byte order) frames and diagnostic addresses implemented in `laguna_can_dbc.h`.
+
+* **Verified Sources:** `canv_v91.04.json` (Renault X91 CAN-HS database) & `UPA_CAN_Sound_V1.1 / V1.5` (Rear Park Assist ECU).
+* **Byte Indexing:** `B0..B7` denotes 0-based byte indices within the 8-byte CAN payload (`x[0]..x[7]`).
+
+### 1. Passive Broadcast CAN Frames (Read-Only Telemetry)
+
+| CAN ID (Hex) | Frame Name (`canv_v91.04`) | Source ECU | Byte / Bit Location | Formula / Bitmask | Unit / States | Used On Screen(s) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`0x0C6`** | `SWA_CANHS_RNr_01` | Steering Angle Sensor (SWA) | `B0..B1` (16-bit)<br>`B2..B3` (16-bit) | `(raw * 0.1) - 3276.7`<br>`(raw * 0.1) - 3276.7` | `deg` (Steering Angle)<br>`deg/s` (Rotation Speed) | `dynamics_page` |
+| **`0x12E`** | `BRAKE_CANHS_RNr_04` | ABS / ESP | `B0` (8-bit)<br>`B1..B2` (16-bit)<br>`B3..B4[7:4]` (12-bit) | `((B0 * 0.05) - 10.0) / 9.80665`<br>`((raw * 0.004) - 131.068) / 9.80665`<br>`(raw * 0.1) - 204.7` | `G` (Longitudinal Accel)<br>`G` (Lateral Accel)<br>`deg/s` (Yaw Rate) | `dynamics_page` |
+| **`0x186`** | `TORQUE_ECM_CANHS_RNr_01` | Engine ECU (ECM) | `B0..B1` (16-bit)<br>`B2..B3[7:4]` (12-bit)<br>`B5..B6[7:6]` (10-bit) | `raw * 0.125`<br>`(raw * 0.5) - 400.0`<br>`raw * 0.125` (clamped `0..100`) | `RPM` (Engine Speed)<br>`Nm` (Mean Eff. Torque)<br>`%` (Throttle Pedal) | `main_page`, `dynamics_page`, `engine_page` |
+| **`0x212`** | `USM_CANHS_RNr_01` | Engine Bay Fusebox (USM) | `B0` (8-bit)<br>`B1[5:4]` (2-bit)<br>`B1[3:2]` (2-bit)<br>`B2[2]` (1-bit)<br>`B4` (8-bit) | `B0 * 0.390625`<br>`((B1 >> 4) & 0x03) == 2`<br>`((B1 >> 2) & 0x03) == 2`<br>`(B2 & 0x04) != 0`<br>`B4 * 40.0` | `%` (Alternator Load)<br>`bool` (Reverse Gear)<br>`bool` (Neutral Switch)<br>`bool` (A/C Clutch)<br>`W` (Alternator Power) | `main_page`, `engine_page`, `body_page`, `dev_page` |
+| **`0x242`** | `BRAKE_CANHS_RNr_01` | ABS / ESP | `B0[7]` (1-bit)<br>`B0[5]` (1-bit)<br>`B0[2]` (1-bit)<br>`B0[0]` (1-bit) | `(B0 & 0x80) != 0`<br>`(B0 & 0x20) != 0`<br>`(B0 & 0x04) != 0`<br>`(B0 & 0x01) != 0` | `bool` (ABS active)<br>`bool` (ASR active)<br>`bool` (AYC/ESP active)<br>`bool` (MSR active) | `dynamics_page` |
+| **`0x29A`** | `BRAKE_CANHS_RNr_02` | ABS / ESP | `B0..B1` (16-bit)<br>`B2..B3` (16-bit) | `raw * 0.0417`<br>`raw * 0.0417` | `km/h` (Front-Right Wheel)<br>`km/h` (Front-Left Wheel) | `dynamics_page` |
+| **`0x29C`** | `BRAKE_CANHS_RNr_03` | ABS / ESP | `B0..B1` (16-bit)<br>`B2..B3` (16-bit) | `raw * 0.0417`<br>`raw * 0.0417` | `km/h` (Rear-Left Wheel)<br>`km/h` (Rear-Right Wheel) | `dynamics_page` |
+| **`0x2F8`** | `APB_CANHS_R_02` | Electric Parking Brake | `B3` (8-bit) | `(B3 * 100.0) / 253.0` (`≥ 0xFE` = SNA) | `%` (Fine Clutch Travel) | `dynamics_page` |
+| **`0x352`** | `BRAKE_CANHS_R_02` | ABS / ESP | `B3` (8-bit) | `B3 * 0.5` | `bar` (Brake Line Pressure) | `dynamics_page` |
+| **`0x354`** | `Brake_GeneralData` | ABS / ESP | `B0..B1` (16-bit) | `raw * 0.01` | `km/h` (Vehicle Speed) | `main_page` (global) |
+| **`0x35C`** | `BCM_CANHS_RNr_01` | Body Control Module (BCM) | `B5[7:5]` (3-bit)<br>`B5[4:3]` (2-bit)<br>`B5[2:1]` (2-bit) | `st == 2 \|\| st == 4`<br>`((B5 >> 3) & 0x03) == 2`<br>`((B5 >> 1) & 0x03) == 2` | `bool` (Brake Switch)<br>`bool` (Clutch Max Travel)<br>`bool` (Clutch Min Travel) | `main_page`, `dynamics_page`, `body_page`, `dev_page` |
+| **`0x534`** | `DDCM_CANLSFT_R_01` | Driver Door Module | `B4` (8-bit) | `B4 - 40` | `°C` (Outside Ambient Temp) | `main_page`, `engine_page` |
+| **`0x5DA`** | `ECM_CANHS_RNr_02` | Engine ECU (ECM) | `B0` (8-bit) | `B0 - 40` | `°C` (Engine Coolant Temp) | `main_page`, `engine_page` |
+| **`0x5DE`** | `MMI_BCM_CANHS_R_01` | Body Control Module (BCM) | `B0[7:5]` (3-bit)<br>`B0[4]` / `B0[3]`<br>`B0[2]` / `B0[1]` / `B0[0]`<br>`B1[4:3]` / `B1[6:5]`<br>`B2[1:0]` / `B2[3:2]`<br>`B7[3:2]` | `1=L, 2=R, 3=Hazard`<br>`0x10` RearFog / `0x08` FrontFog<br>`0x04` Pos / `0x02` Low / `0x01` High<br>Doors `FL` / `FR` open<br>Doors `RL` / `RR` open<br>Tailgate / Boot open | Exterior Lighting, Turn Signals, Doors & Tailgate Status | `main_page`, `body_page`, `dev_page` |
+| **`0x5EE`** | `BCM_CANHS_RNr_02` | Body Control Module (BCM) | `B5[7]` (1-bit) | `(B5 & 0x80) != 0` | `bool` (`0`=Day, `1`=Night) | Global backlight |
+| **`0x653`** | `AIRBAG_CANHS_R_01` | Airbag / SRS ECU | `B1[7:6]` / `B1[5:4]` | `drv == 1..2 \|\| pas == 1..2` | `bool` (Seatbelt Reminder) | `main_page` |
+| **`0x666`** | `MMI_BRAKE_CANHS_RNr_01` | ABS / ESP | `B0[7]` (1-bit) | `(B0 & 0x80) != 0` | `bool` (ESP Slip Lamp Req) | `dynamics_page` |
+| **`0x66A`** | `MMI_ECM_CANHS_RNr_01` | Engine ECU (ECM) | `B0[2:0]` (3-bit)<br>`B3` (8-bit)<br>`B5[7:6]` (2-bit) | `1..2`=Limiter, `4..5`=Cruise<br>`delta * 80 mm³` (`0.00008 L/pulse`)<br>`1`=UpShift, `2`=DownShift | Cruise/Limiter State<br>`L/100km` / `L/h` (2s rolling)<br>FreeShift Gear Prompt | `main_page`, `dev_page` |
+| **`0x66F`** | `MMI_APB_CANHS_R_01` | Electric Parking Brake | `B0[5:4]` (2-bit) | `st == 1 \|\| st == 3` | `bool` (Parking Brake On) | `main_page` |
+| **`0x6F8`** | `USM_CANHS_RNr_02` | Engine Bay Fusebox (USM) | `B2` (8-bit) | `B2 * 0.0625` | `V` (Battery Voltage) | `main_page`, `dev_page` |
+| **`0x6FB`** | `CLUSTER_CANHS_R_01` | Instrument Cluster | `B0[2]` (1-bit)<br>`B1[1:0]..B2` (10-bit)<br>`B3[7:1]` (7-bit)<br>`B5` (8-bit) | `(B0 & 0x04) != 0`<br>`(((B1 & 0x03) << 8) \| B2)`<br>`(B3 >> 1) & 0x7F`<br>`B5 * 0.2` | `bool` (Low Fuel Flag)<br>`km` (Fuel Autonomy Range)<br>`L` (Fuel Level `0..66 L`)<br>`L/100km` (Trip Average) | `main_page` |
+
+### 2. Active Diagnostic CAN Addresses (OBD2 / UDS / ISO-TP)
+
+| Request ID | Response ID | Target ECU | Protocol / Payload | Trigger Condition | Decoded Parameters |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`0x7DF`** | **`0x7E8`** | Engine ECU (Broadcast OBD2) | `02 01 <PID>`<br>(`0E`, `14`, `06`, `07`, `10`, `0F`, `11`) | `active_page == 2` AND `vehicle_speed == 0` AND `engine_rpm > 300` | Ignition Advance (`°`), O2 B1S1 (`V`), STFT (`%`), LTFT (`%`), MAF (`g/s`), IAT (`°C`), TPS (`%`) |
+| **`0x7DF`** | **`0x7E8`** | Engine ECU (PID Discovery) | `02 01 00` & `02 01 20` | Manual trigger in `DEV [1/6]` | 32-bit supported OBD2 PID bitmasks (saved to NVS) |
+| **`0x7E0`** | **`0x7E8`** | Engine ECU (Physical UDS) | `03 19 02 3B` (Read DTC)<br>`04 14 FF FF FF` (Clear DTC) | Once at boot & once after engine shutdown (`vehicle_speed == 0`) | Active / Pending / Stored DTC fault codes & descriptions |
+| **`0x74E`** | **`0x76E`** | Rear Park Assist (`UPA`) | `02 21 02` + ISO-TP Flow Control `30 00 00` | `gear_reverse == true` held for `≥ 600 ms` (`active_page == 0` or `3`) | `ROL`, `RIL`, `RIR`, `ROR` sensor distances (`cm`) + ECU-triangulated closest distance (`cm`) |
+
+---
+
 ## Project File Structure
 
     ├── laguna-jc3248w535.yaml                 # Main ESPHome config (ESP32-S3, AXS15231B QSPI, TWAI CAN, fonts, Wi-Fi)
