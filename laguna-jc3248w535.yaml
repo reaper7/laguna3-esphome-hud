@@ -43,15 +43,15 @@ esphome:
             id(sync_all_dropdowns)->execute();
             id(run_boot_sweep)->execute();
 
-          // Increase swipe threshold to 135px so bumpy-road taps don't trigger page switches
-          lv_indev_t * indev = lv_indev_get_next(NULL);
-          while (indev != NULL) {
-            if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER) {
-              lv_indev_set_gesture_min_distance(indev, 135);
-              lv_indev_set_long_press_time(indev, 800);
+            // Increase swipe threshold to 135px so bumpy-road taps don't trigger page switches
+            lv_indev_t * indev = lv_indev_get_next(NULL);
+            while (indev != NULL) {
+              if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER) {
+                lv_indev_set_gesture_min_distance(indev, 135);
+                lv_indev_set_long_press_time(indev, 650);
+              }
+              indev = lv_indev_get_next(indev);
             }
-            indev = lv_indev_get_next(indev);
-          }
 
 packages:
   nav_manager: !include laguna-jc3248w535/packages/nav_manager.yaml
