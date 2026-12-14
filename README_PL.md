@@ -11,7 +11,7 @@ Dedykowany, wysokokontrastowy cyfrowy kokpit samochodowy oraz konsola diagnostyc
 * **Zerowe obciążenie magistrali podczas jazdy:** Pasywny nasłuch CAN (`canbus`) dekoduje telemetrię pojazdu w czasie rzeczywistym bez wysyłania ani jednej ramki diagnostycznej w trakcie ruchu pojazdu (`vehicle_speed > 0`).
 * **Inteligentna diagnostyka aktywna (wyłącznie na postoju / na biegu wstecznym):**
   * **OBD2 Mode `0x01` (`0x7DF` → `0x7E8`):** Odpytywanie uruchamiane wyłącznie na postoju przy pracującym silniku (`vehicle_speed == 0 && engine_rpm > 300`) oraz podczas wyświetlania ekranu silnika.
-  * **Tylny asystent parkowania UPA (`0x74E` → `0x76E`):** Odpytywanie (`cmd 21 02`) uruchamiane wyłącznie po potwierdzeniu włączenia biegu wstecznego przez co najmniej `600 ms` i natychmiast przerywane po jego wyłączeniu.
+  * **Tylny asystent parkowania UPA (`0x74E` → `0x76E`):** Otwiera sesję diagnostyczną (`02 10 C0` z cyklicznym podtrzymaniem) i odpytuje czujniki (`02 21 02`) wyłącznie po potwierdzeniu biegu wstecznego przez co najmniej `600 ms`. Filtruje dalekie echa wykraczające poza realny zasięg wykrywania czujników (`150 cm` środkowe, `80 cm` skrajne narożne).
   * **Odczyt błędów ECU UDS (`0x7E0` → `0x7E8`):** Wykonywany jednorazowo po uruchomieniu oraz po zgaszeniu silnika (`19 02 3B`), wyświetlający okno modalne (`IGNORE ERR` / `CLEAN ERR`), które zamyka się automatycznie po odpaleniu silnika (`engine_rpm > 300`).
 * **Dwuetapowe zarządzanie zasilaniem:**
   * **Etap 1 (15 s po zaniku ruchu na magistrali CAN):** Wyłączenie podświetlenia ekranu oraz wstrzymanie renderowania LVGL.
@@ -81,6 +81,7 @@ Dedykowany, wysokokontrastowy cyfrowy kokpit samochodowy oraz konsola diagnostyc
 
 ### 1. Kokpit główny (`main_page`)
 ![Main Cockpit](doc/cockpit.jpg)
+![Nakładka radaru cofania](doc/park_radar.jpg)
 
 Podstawowy ekran jazdy zaprojektowany w wysokokontrastowym ciemnym motywie z adaptacyjną jasnością dzień/noc (`0x5EE`).
 
@@ -95,7 +96,7 @@ Podstawowy ekran jazdy zaprojektowany w wysokokontrastowym ciemnym motywie z ada
 | **Kafelek temperatury płynu** | `0x5DA` | `-40 °C do +150 °C` | Etykiety stanu: `COLD` (`< 70 °C`), `OK` (`70 – 104 °C`), `HIGH` (`≥ 105 °C`). |
 | **Kafelek napięcia akumulatora** | `0x6F8` | `8.0 V – 18.0 V` | Ostrzega przy `< 11.8 V` (`LOW BATT`) lub przeładowaniu (`> 15.4 V` na zimnym / `> 15.0 V` na rozgrzanym silniku). |
 | **Wielotrybowy kafelek paliwa** | `0x6FB`, `0x66A` | Dotknij, aby przełączyć 4 tryby | **1. `FUEL`:** Poziom paliwa w zbiorniku (`0 – 66 L`)<br>**2. `INST`:** Spalanie chwilowe (`L/100km` lub `L/h` na postoju z 2-sekundowego okna kroczącego)<br>**3. `AVG`:** Średnie spalanie (`L/100km`)<br>**4. `RANGE`:** Szacowany zasięg (`km`) |
-| **Nakładka radaru cofania** | `0x74E` → `0x76E` | `0 – 254 cm` (4 czujniki) | Wyskakujące okno na środku obrotomierza po przytrzymaniu biegu wstecznego `≥ 600 ms`. Pokazuje najbliższy przeliczony dystans (`cm`) oraz 4-stopniowe słupki stref (`ROL`, `RIL`, `RIR`, `ROR`). |
+| **Nakładka radaru cofania** | `0x74E` → `0x76E` | `0 – 150 cm` (środek)<br>`0 – 80 cm` (boki) | Inteligentne okno wyskakujące na środku obrotomierza po przytrzymaniu wstecznego `≥ 600 ms` **oraz** wykryciu przeszkody w realnym zasięgu (`≤ 150 cm` środek / `≤ 80 cm` boki); znika automatycznie, gdy droga jest wolna. Pokazuje najbliższy dystans (`cm`) oraz 4-stopniowe słupki stref (`ROL`, `RIL`, `RIR`, `ROR`). |
 | **Okno modalne błędów ECU** | `0x7E0` → `0x7E8` | UDS `0x19 0x02` / `0x14` | Wyświetla aktywne/zapisane kody błędów DTC wraz z opisami; przyciski `IGNORE ERR` i `CLEAN ERR` (z blokadą przy pracującym silniku) oraz automatyczne zamknięcie po starcie silnika (`> 300 RPM`). |
 
 ---

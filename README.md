@@ -11,7 +11,7 @@ A custom, high-contrast automotive digital cockpit and CAN-Bus diagnostic consol
 * **Zero Bus Overhead While Driving:** Passive CAN listening (`canbus`) decodes real-time vehicle telemetry without transmitting a single diagnostic frame while the vehicle is in motion (`vehicle_speed > 0`).
 * **Smart Active Diagnostics (Standstill / Reverse Only):**
   * **OBD2 Mode `0x01` (`0x7DF` → `0x7E8`):** Polled strictly when stationary with the engine running (`vehicle_speed == 0 && engine_rpm > 300`) and while viewing the Engine page.
-  * **Rear Park Assist UPA (`0x74E` → `0x76E`):** Polled (`cmd 21 02`) strictly after Reverse gear is confirmed engaged for at least `600 ms`, immediately stopping when Reverse is disengaged.
+  * **Rear Park Assist UPA (`0x74E` → `0x76E`):** Opens a diagnostic session (`02 10 C0` with periodic keep-alive) and polls (`02 21 02`) strictly after Reverse gear is confirmed engaged for at least `600 ms`. Filters out distant echoes beyond real sensor detection limits (`150 cm` inner, `80 cm` outer corners).
   * **ECU UDS Fault Check (`0x7E0` → `0x7E8`):** Executed once on boot and once after engine shutdown (`19 02 3B`), displaying an interactive modal dialog (`IGNORE ERR` / `CLEAN ERR`) that auto-dismisses once the engine starts (`engine_rpm > 300`).
 * **Two-Stage Automotive Power Management:**
   * **Stage 1 (15 s after CAN bus silence):** Turns off display backlight and pauses LVGL rendering.
@@ -81,6 +81,7 @@ A custom, high-contrast automotive digital cockpit and CAN-Bus diagnostic consol
 
 ### 1. Main Cockpit (`main_page`)
 ![Main Cockpit](doc/cockpit.jpg)
+![Rear Park Assist Overlay](doc/park_radar.jpg)
 
 Primary driving view modeled with a high-contrast dark theme and adaptive day/night brightness (`0x5EE`).
 
@@ -95,7 +96,7 @@ Primary driving view modeled with a high-contrast dark theme and adaptive day/ni
 | **Coolant Temp Card** | `0x5DA` | `-40 °C to +150 °C` | Status badges: `COLD` (`< 70 °C`), `OK` (`70 – 104 °C`), `HIGH` (`≥ 105 °C`). |
 | **Battery Voltage Card** | `0x6F8` | `8.0 V – 18.0 V` | Alerts on `< 11.8 V` (`LOW BATT`) or overcharge (`> 15.4 V` cold / `> 15.0 V` warm). |
 | **Multi-Mode Fuel Card** | `0x6FB`, `0x66A` | Tap to cycle 4 modes | **1. `FUEL`:** Tank level (`0 – 66 L`)<br>**2. `INST`:** Instant consumption (`L/100km` or `L/h` at idle via 2 s rolling window)<br>**3. `AVG`:** Trip average (`L/100km`)<br>**4. `RANGE`:** Estimated autonomy (`km`) |
-| **Rear Park Assist Overlay** | `0x74E` → `0x76E` | `0 – 254 cm` (4 sensors) | Auto-popup over tachometer center when Reverse is held `≥ 600 ms`. Displays closest triangulated distance (`cm`) + 4-bar proximity columns (`ROL`, `RIL`, `RIR`, `ROR`). |
+| **Rear Park Assist Overlay** | `0x74E` → `0x76E` | `0 – 150 cm` (inner)<br>`0 – 80 cm` (outer) | Smart auto-popup over tachometer center when Reverse is held `≥ 600 ms` **and** an obstacle enters the real detection zone (`≤ 150 cm` inner / `≤ 80 cm` outer); auto-hides when clear. Displays closest distance (`cm`) + 4-bar proximity columns (`ROL`, `RIL`, `RIR`, `ROR`). |
 | **ECU DTC Modal Msgbox** | `0x7E0` → `0x7E8` | UDS `0x19 0x02` / `0x14` | Displays active/stored DTC codes with descriptions; offers `IGNORE ERR` and `CLEAN ERR` (engine-off safety interlock) and auto-closes upon engine start (`> 300 RPM`). |
 
 ---
