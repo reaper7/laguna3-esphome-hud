@@ -62,6 +62,10 @@ namespace can_dbc {
   constexpr float STEP_BATTERY_V         = 0.0625f;     // [V]    (0x6F8 B2)
   constexpr float STEP_FUEL_PULSE_MM3    = 80.0f;       // [mm³]  (0x66A B3 = 0.00008 L)
   constexpr float STEP_AVG_FUEL_L100     = 0.2f;        // [L/100km] (0x6FB B5)
+  constexpr int     UPA_MAX_INNER_CM     = 150;         // [cm] Max effective range for Rear Inner sensors (RIL/RIR)
+  constexpr int     UPA_MAX_OUTER_CM     = 80;          // [cm] Max effective range for Rear Outer corner sensors (ROL/ROR)
+  constexpr int     UPA_WARN_AMBER_CM    = 85;          // [cm] Amber proximity threshold
+  constexpr int     UPA_WARN_RED_CM      = 45;          // [cm] Red close-danger threshold (continuous tone ~30cm)
 
   // -------------------- INLINE DECODERS --------------------
 

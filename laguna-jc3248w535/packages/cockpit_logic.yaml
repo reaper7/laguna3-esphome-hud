@@ -232,92 +232,92 @@ interval:
   - interval: 200ms
     then:
       - lambda: |-
-          static uint8_t rev_hold_ticks = 0;
+          static uint8_t rev_ticks = 0;
+          static uint8_t sess_keepalive = 0;
           if (id(gear_reverse)) {
-            if (rev_hold_ticks < 3) rev_hold_ticks++;
-            if (rev_hold_ticks >= 3) id(upa_rev_confirmed) = true;
+            if (rev_ticks < 3) rev_ticks++;
+            id(upa_rev_confirmed) = (rev_ticks >= 3);
           } else {
-            rev_hold_ticks = 0;
+            rev_ticks = 0;
+            sess_keepalive = 0;
             id(upa_rev_confirmed) = false;
+            id(upa_rol_cm) = 255; id(upa_ril_cm) = 255;
+            id(upa_rir_cm) = 255; id(upa_ror_cm) = 255;
+            id(upa_min_cm) = 255;
           }
 
-          bool active = id(upa_rev_confirmed) && (id(active_page) == 0 || id(active_page) == 3);
-          if (!active) {
-            if (id(active_page) == 0) lv_obj_set_hidden(id(park_radar_overlay), true);
-            if (id(active_page) == 3) {
-              lv_obj_set_hidden(id(b_upa_rol), true);
-              lv_obj_set_hidden(id(b_upa_ril), true);
-              lv_obj_set_hidden(id(b_upa_rir), true);
-              lv_obj_set_hidden(id(b_upa_ror), true);
+          bool on_radar_pg = (id(active_page) == 0 || id(active_page) == 3);
+          bool bus_ok = (id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1500));
+          if (id(upa_rev_confirmed) && on_radar_pg && bus_ok) {
+            if (sess_keepalive == 0) {
+              id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x10, 0xC0, 0, 0, 0, 0, 0});
+            } else {
+              id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0, 0, 0, 0, 0});
             }
-            return;
+            sess_keepalive = (sess_keepalive + 1) % 10;
           }
 
-          // Query UPA module (0x74E -> 0x76E, cmd 21 02) strictly while Reverse is confirmed
-          if (id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1500)) {
-            id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00});
-          }
+          int d_rol = (id(upa_rol_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_rol_cm) : 255;
+          int d_ril = (id(upa_ril_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_ril_cm) : 255;
+          int d_rir = (id(upa_rir_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_rir_cm) : 255;
+          int d_ror = (id(upa_ror_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_ror_cm) : 255;
 
+          bool has_obstacle = (d_rol < 255 || d_ril < 255 || d_rir < 255 || d_ror < 255);
           auto zone_color = [](int d) -> uint32_t {
             if (d >= 254 || d < 0) return 0x242C38;
-            if (d <= 45) return 0xF85149;   // Red: < 45 cm
-            if (d <= 85) return 0xF59E0B;   // Amber: 45..85 cm
-            return 0x3FB950;                // Green: > 85 cm
+            if (d <= can_dbc::UPA_WARN_RED_CM) return 0xF85149;
+            if (d <= can_dbc::UPA_WARN_AMBER_CM) return 0xF59E0B;
+            return 0x3FB950;
           };
 
           if (id(active_page) == 0) {
+            if (!id(upa_rev_confirmed) || !has_obstacle) {
+              lv_obj_set_hidden(id(park_radar_overlay), true);
+              return;
+            }
             lv_obj_set_hidden(id(park_radar_overlay), false);
 
-            int m = id(upa_min_cm);
-            char min_buf[16];
-            if (m >= 254 || m < 0) {
-              snprintf(min_buf, sizeof(min_buf), "--- cm");
-              lv_obj_set_style_text_color(id(radar_min_lbl), lv_color_hex(0x8B949E), 0);
-              lv_obj_set_style_border_color(id(park_radar_overlay), lv_color_hex(0x38BDF8), 0);
-            } else {
-              snprintf(min_buf, sizeof(min_buf), "%d cm", m);
-              uint32_t mc = zone_color(m);
-              lv_obj_set_style_text_color(id(radar_min_lbl), lv_color_hex(mc), 0);
-              lv_obj_set_style_border_color(id(park_radar_overlay), lv_color_hex(mc), 0);
+            int closest = 255;
+            int vals[5] = {d_rol, d_ril, d_rir, d_ror,
+                           (id(upa_min_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_min_cm) : 255};
+            for (int k = 0; k < 5; k++) {
+              if (vals[k] < closest) closest = vals[k];
             }
-            lv_label_set_text(id(radar_min_lbl), min_buf);
 
-            auto update_col = [&](int d, lv_obj_t* b1, lv_obj_t* b2, lv_obj_t* b3, lv_obj_t* b4, lv_obj_t* lbl) {
-              // Bars lit: 4 (>110cm), 3 (75..110cm), 2 (45..75cm), 1 (<45cm), 0 (no obstacle)
-              int bars = 0;
-              if (d < 254 && d >= 0) {
-                if (d <= 45) bars = 1;
-                else if (d <= 75) bars = 2;
-                else if (d <= 110) bars = 3;
-                else bars = 4;
+            char dist_str[16];
+            snprintf(dist_str, sizeof(dist_str), "%d cm", closest);
+            uint32_t main_col = zone_color(closest);
+            lv_label_set_text(id(radar_min_lbl), dist_str);
+            lv_obj_set_style_text_color(id(radar_min_lbl), lv_color_hex(main_col), 0);
+            lv_obj_set_style_border_color(id(park_radar_overlay), lv_color_hex(main_col), 0);
+
+            auto draw_col = [&](int dist, lv_obj_t* s1, lv_obj_t* s2, lv_obj_t* s3, lv_obj_t* s4, lv_obj_t* txt) {
+              int lit = (dist >= 254 || dist < 0) ? 0 : (dist <= can_dbc::UPA_WARN_RED_CM ? 1 : (dist <= can_dbc::UPA_WARN_AMBER_CM ? 2 : (dist <= 115 ? 3 : 4)));
+              uint32_t c = zone_color(dist);
+              lv_obj_t* segs[4] = {s1, s2, s3, s4};
+              for (int j = 0; j < 4; j++) {
+                bool act = (lit > 0) && (j < lit);
+                lv_obj_set_style_bg_color(segs[j], lv_color_hex(act ? c : 0x161B22), 0);
+                lv_obj_set_style_border_color(segs[j], lv_color_hex(act ? c : 0x30363D), 0);
               }
-              uint32_t col = zone_color(d);
-              lv_obj_t* bs[4] = {b1, b2, b3, b4};
-              for (int i = 0; i < 4; i++) {
-                bool on = (bars > 0) && (i < bars);
-                lv_obj_set_style_bg_color(bs[i], lv_color_hex(on ? col : 0x161B22), 0);
-                lv_obj_set_style_border_color(bs[i], lv_color_hex(on ? col : 0x30363D), 0);
-              }
-              char vbuf[12];
-              if (d >= 254 || d < 0) snprintf(vbuf, sizeof(vbuf), "---");
-              else snprintf(vbuf, sizeof(vbuf), "%d", d);
-              lv_label_set_text(lbl, vbuf);
-              lv_obj_set_style_text_color(lbl, lv_color_hex(bars > 0 ? col : 0x8B949E), 0);
+              char num[12];
+              if (dist >= 254 || dist < 0) snprintf(num, sizeof(num), "---");
+              else snprintf(num, sizeof(num), "%d", dist);
+              lv_label_set_text(txt, num);
+              lv_obj_set_style_text_color(txt, lv_color_hex(lit > 0 ? c : 0x8B949E), 0);
             };
-
-            update_col(id(upa_rol_cm), id(rad_rol_1), id(rad_rol_2), id(rad_rol_3), id(rad_rol_4), id(rad_rol_val));
-            update_col(id(upa_ril_cm), id(rad_ril_1), id(rad_ril_2), id(rad_ril_3), id(rad_ril_4), id(rad_ril_val));
-            update_col(id(upa_rir_cm), id(rad_rir_1), id(rad_rir_2), id(rad_rir_3), id(rad_rir_4), id(rad_rir_val));
-            update_col(id(upa_ror_cm), id(rad_ror_1), id(rad_ror_2), id(rad_ror_3), id(rad_ror_4), id(rad_ror_val));
+            draw_col(d_rol, id(rad_rol_1), id(rad_rol_2), id(rad_rol_3), id(rad_rol_4), id(rad_rol_val));
+            draw_col(d_ril, id(rad_ril_1), id(rad_ril_2), id(rad_ril_3), id(rad_ril_4), id(rad_ril_val));
+            draw_col(d_rir, id(rad_rir_1), id(rad_rir_2), id(rad_rir_3), id(rad_rir_4), id(rad_rir_val));
+            draw_col(d_ror, id(rad_ror_1), id(rad_ror_2), id(rad_ror_3), id(rad_ror_4), id(rad_ror_val));
           } else if (id(active_page) == 3) {
-            lv_obj_set_hidden(id(b_upa_rol), false);
-            lv_obj_set_hidden(id(b_upa_ril), false);
-            lv_obj_set_hidden(id(b_upa_rir), false);
-            lv_obj_set_hidden(id(b_upa_ror), false);
-            lv_obj_set_style_bg_color(id(b_upa_rol), lv_color_hex(zone_color(id(upa_rol_cm))), 0);
-            lv_obj_set_style_bg_color(id(b_upa_ril), lv_color_hex(zone_color(id(upa_ril_cm))), 0);
-            lv_obj_set_style_bg_color(id(b_upa_rir), lv_color_hex(zone_color(id(upa_rir_cm))), 0);
-            lv_obj_set_style_bg_color(id(b_upa_ror), lv_color_hex(zone_color(id(upa_ror_cm))), 0);
+            bool vis = id(upa_rev_confirmed);
+            lv_obj_t* bars[4] = {id(b_upa_rol), id(b_upa_ril), id(b_upa_rir), id(b_upa_ror)};
+            int dists[4] = {d_rol, d_ril, d_rir, d_ror};
+            for (int i = 0; i < 4; i++) {
+              lv_obj_set_hidden(bars[i], !vis);
+              if (vis) lv_obj_set_style_bg_color(bars[i], lv_color_hex(zone_color(dists[i])), 0);
+            }
           }
 
   # Medium 2 Hz UI update for backlight, CAN timeout reset, combined indicators, and telemetry cards
