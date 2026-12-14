@@ -48,12 +48,20 @@ interval:
             return;
           }
 
-          // Stage 2: After 5 minutes (300,000 ms) of continuous CAN silence, lock TX pin recessive & enter deep_sleep
+          // Stage 2: After 5 minutes (300,000 ms) of continuous CAN silence, isolate I2C, lock TX & enter deep_sleep
           if (silence_ms > 300000 && id(display_sleeping) && id(vehicle_speed) == 0 && id(engine_rpm) == 0) {
+            // 1. Isolate touch I2C pins (GPIO4 SDA, GPIO8 SCL) to prevent pull-up leakage in Deep Sleep
+            gpio_reset_pin(GPIO_NUM_4);
+            gpio_set_direction(GPIO_NUM_4, GPIO_MODE_DISABLE);
+            gpio_reset_pin(GPIO_NUM_8);
+            gpio_set_direction(GPIO_NUM_8, GPIO_MODE_DISABLE);
+
+            // 2. Latch CAN TX (GPIO17) to recessive HIGH so transceiver never pulls bus low
             gpio_set_direction(GPIO_NUM_17, GPIO_MODE_OUTPUT);
             gpio_set_level(GPIO_NUM_17, 1);
             gpio_hold_en(GPIO_NUM_17);
             gpio_deep_sleep_hold_en();
+
             stop_bmp_screenshot_server();
             id(deep_sleep_control)->begin_sleep();
           }
