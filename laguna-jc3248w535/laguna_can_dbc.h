@@ -247,19 +247,19 @@ namespace can_dbc {
 
   // 0x5DE: Doors & Tailgate Open States (MMI_BCM_CANHS_R_01)
   inline bool decode_door_fl_open(const std::vector<uint8_t> &x) {
-    return (x.size() >= 2) && (((x[1] >> 3) & 0x03) != 0);
+    return (x.size() >= 2) && (((x[1] >> 3) & 0x03) == 1);
   }
   inline bool decode_door_fr_open(const std::vector<uint8_t> &x) {
-    return (x.size() >= 2) && (((x[1] >> 5) & 0x03) != 0);
+    return (x.size() >= 2) && (((x[1] >> 1) & 0x03) == 1);
   }
   inline bool decode_door_rl_open(const std::vector<uint8_t> &x) {
-    return (x.size() >= 3) && ((x[2] & 0x03) != 0);
+    return (x.size() >= 3) && (((x[2] >> 6) & 0x03) == 1);
   }
   inline bool decode_door_rr_open(const std::vector<uint8_t> &x) {
-    return (x.size() >= 3) && (((x[2] >> 2) & 0x03) != 0);
+    return (x.size() >= 3) && (((x[2] >> 4) & 0x03) == 1);
   }
   inline bool decode_boot_open(const std::vector<uint8_t> &x) {
-    return (x.size() >= 8) && (((x[7] >> 2) & 0x03) != 0);
+    return (x.size() >= 8) && (((x[7] >> 4) & 0x03) == 1);
   }
   inline bool decode_any_door_open(const std::vector<uint8_t> &x) {
     return (x.size() >= 8) && (((x[1] & 0x1E) != 0) || ((x[2] & 0xF0) != 0) || ((x[7] & 0x3C) != 0));
