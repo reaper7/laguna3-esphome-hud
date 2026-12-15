@@ -80,6 +80,10 @@ globals:
   - id: is_night_mode
     type: bool
     initial_value: 'false'
+  - id: rheostat_scale
+    type: float
+    restore_value: no
+    initial_value: '1.0'
 
   # UDS DTC diagnostic state
   - id: dtc_found

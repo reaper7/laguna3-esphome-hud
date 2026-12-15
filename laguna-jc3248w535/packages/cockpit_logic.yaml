@@ -762,12 +762,25 @@ canbus:
               id(last_can_rx) = millis();
               id(park_brake_on) = can_dbc::decode_park_brake_on(x);
 
-      # 12. Ambient Light Sensor (Day / Night) - ID 0x5EE
+      # 12. Ambient Light Sensor (Day / Night) & Dashboard Rheostat - ID 0x5EE
       - can_id: 0x5EE
         then:
           - lambda: |-
               id(last_can_rx) = millis();
               id(is_night_mode) = can_dbc::decode_night_mode(x);
+              id(rheostat_scale) = can_dbc::decode_rheostat_percent(x) / 100.0f;
+
+              float base_b = id(is_night_mode) ? 0.38f : 0.75f;
+              float target_b = base_b * id(rheostat_scale);
+              if (target_b < 0.12f) target_b = 0.12f;
+
+              static float last_b = -1.0f;
+              if (!id(display_sleeping) && fabsf(target_b - last_b) >= 0.015f) {
+                last_b = target_b;
+                auto call = id(backlight).turn_on();
+                call.set_brightness(target_b);
+                call.perform();
+              }
 
       # 13. Cruise Control / Speed Limiter, Fuel Counter (B3) & FreeShift - ID 0x66A
       - can_id: 0x66A

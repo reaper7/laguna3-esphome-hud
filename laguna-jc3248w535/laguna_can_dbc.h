@@ -291,6 +291,11 @@ namespace can_dbc {
   inline bool decode_night_mode(const std::vector<uint8_t> &x) {
     return (x.size() >= 6) && ((x[5] & 0x80) != 0);
   }
+  inline float decode_rheostat_percent(const std::vector<uint8_t> &x) {
+    if (x.size() < 5 || x[4] == 0xFF) return 100.0f;
+    float pct = x[4] * 0.4f;
+    return (pct > 100.0f) ? 100.0f : pct;
+  }
   inline uint8_t decode_cruise_state(const std::vector<uint8_t> &x) {
     return (x.size() >= 1) ? (x[0] & 0x07) : 0;
   }
