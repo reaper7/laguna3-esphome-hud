@@ -233,13 +233,14 @@ interval:
     then:
       - lambda: |-
           static uint8_t rev_ticks = 0;
-          static uint8_t sess_keepalive = 0;
+          static bool upa_sess_open = false;
+
           if (id(gear_reverse)) {
             if (rev_ticks < 3) rev_ticks++;
             id(upa_rev_confirmed) = (rev_ticks >= 3);
           } else {
             rev_ticks = 0;
-            sess_keepalive = 0;
+            upa_sess_open = false;
             id(upa_rev_confirmed) = false;
             id(upa_rol_cm) = 255; id(upa_ril_cm) = 255;
             id(upa_rir_cm) = 255; id(upa_ror_cm) = 255;
@@ -249,20 +250,21 @@ interval:
           bool on_radar_pg = (id(active_page) == 0 || id(active_page) == 3);
           bool bus_ok = (id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1500));
           if (id(upa_rev_confirmed) && on_radar_pg && bus_ok) {
-            if (sess_keepalive == 0) {
+            if (!upa_sess_open) {
               id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x10, 0xC0, 0, 0, 0, 0, 0});
+              upa_sess_open = true;
             } else {
               id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0, 0, 0, 0, 0});
             }
-            sess_keepalive = (sess_keepalive + 1) % 10;
           }
 
           int d_rol = (id(upa_rol_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_rol_cm) : 255;
           int d_ril = (id(upa_ril_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_ril_cm) : 255;
           int d_rir = (id(upa_rir_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_rir_cm) : 255;
           int d_ror = (id(upa_ror_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_ror_cm) : 255;
+          int d_min = (id(upa_min_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_min_cm) : 255;
 
-          bool has_obstacle = (d_rol < 255 || d_ril < 255 || d_rir < 255 || d_ror < 255);
+          bool has_obstacle = (d_rol < 255 || d_ril < 255 || d_rir < 255 || d_ror < 255 || d_min < 255);
           auto zone_color = [](int d) -> uint32_t {
             if (d >= 254 || d < 0) return 0x242C38;
             if (d <= can_dbc::UPA_WARN_RED_CM) return 0xF85149;
@@ -790,13 +792,16 @@ canbus:
         then:
           - lambda: |-
               if (!id(upa_rev_confirmed) || id(active_page) == 98 || id(active_page) == 99) return;
+              id(last_can_rx) = millis();
+              static uint32_t last_ff_ms = 0;
               if (can_dbc::is_upa_status_first_frame(x)) {
+                last_ff_ms = millis();
                 id(upa_rol_cm) = x[4];
                 id(upa_ril_cm) = x[5];
                 id(upa_rir_cm) = x[6];
                 id(upa_ror_cm) = x[7];
                 id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
-              } else if (can_dbc::is_upa_status_consec_frame_1(x)) {
+              } else if (can_dbc::is_upa_status_consec_frame_1(x) && (millis() - last_ff_ms < 250)) {
                 id(upa_min_cm) = can_dbc::decode_upa_rear_calc_dist_cm(x);
               }
 
