@@ -32,6 +32,7 @@ namespace can_dbc {
   constexpr uint32_t ID_PARK_BRAKE       = 0x66F; // MMI_APB_CANHS_R_01
   constexpr uint32_t ID_BATTERY_VOLT     = 0x6F8; // USM_CANHS_RNr_02
   constexpr uint32_t ID_CLUSTER_FUEL     = 0x6FB; // CLUSTER_CANHS_R_01
+  constexpr uint32_t ID_CLUSTER_STATUS   = 0x4F8; // CLUSTER_CANHS_RNr_01
   constexpr uint32_t ID_OBD2_BROADCAST   = 0x7DF; // DTOOL_to_ALLUCEOBD
   constexpr uint32_t ID_UDS_ECM_REQ      = 0x7E0; // DTOOL_to_ECM
   constexpr uint32_t ID_UDS_ECM_RESP     = 0x7E8; // ECM_to_DTOOL
@@ -300,7 +301,7 @@ namespace can_dbc {
     return (drv == 1 || drv == 2 || pas == 1 || pas == 2);
   }
   inline bool decode_fuel_low_flag(const std::vector<uint8_t> &x) {
-    return (x.size() >= 1) && ((x[0] & 0x04) != 0);
+    return (x.size() >= 1) && ((x[0] & 0x02) != 0); // 0x4F8 B0 bit 1 (FuelLow)
   }
 
   // 0x76E: UPA Rear Park Assist ISO-TP Frame Decoders (DataRead.UPAStatusFrame 61 02)

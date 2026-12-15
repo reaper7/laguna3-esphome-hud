@@ -649,13 +649,12 @@ canbus:
               id(clutch_pressed) = can_dbc::decode_clutch_min_switch(x) || can_dbc::decode_clutch_max_switch(x);
               id(foot_brake_on) = can_dbc::decode_brake_switch(x);
 
-      # 8. Displayed Fuel Level, Low Fuel Flag, Range & Average Consumption - ID 0x6FB
+      # 8. Displayed Fuel Level, Range & Average Consumption - ID 0x6FB
       - can_id: 0x6FB
         then:
           - lambda: |-
               if (id(active_page) != 0) return;
               id(last_can_rx) = millis();
-              id(fuel_low_flag) = can_dbc::decode_fuel_low_flag(x);
               int rng = can_dbc::decode_fuel_range_km(x);
               if (rng >= 0) id(fuel_range_km) = rng;
               float lit = can_dbc::decode_fuel_level_liters(x);
@@ -801,3 +800,10 @@ canbus:
                 id(upa_min_cm) = can_dbc::decode_upa_rear_calc_dist_cm(x);
               }
 
+      # 16. Cluster Status & Low Fuel Warning Flag - ID 0x4F8 (CLUSTER_CANHS_RNr_01)
+      - can_id: 0x4F8
+        then:
+          - lambda: |-
+              if (id(active_page) != 0) return;
+              id(last_can_rx) = millis();
+              id(fuel_low_flag) = can_dbc::decode_fuel_low_flag(x);
