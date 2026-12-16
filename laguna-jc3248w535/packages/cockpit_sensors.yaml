@@ -106,6 +106,10 @@ globals:
   - id: upa_rev_confirmed
     type: bool
     initial_value: 'false'
+  - id: upa_last_rx_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
   - id: upa_rol_cm
     type: int
     initial_value: '255'

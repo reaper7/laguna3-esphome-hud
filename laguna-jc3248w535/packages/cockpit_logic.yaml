@@ -248,9 +248,12 @@ interval:
           }
 
           bool on_radar_pg = (id(active_page) == 0 || id(active_page) == 3);
-          bool bus_ok = (id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1500));
-          if (id(upa_rev_confirmed) && on_radar_pg && bus_ok) {
+          if (id(upa_rev_confirmed) && on_radar_pg) {
+            if (upa_sess_open && (millis() - id(upa_last_rx_ms) > 700)) {
+              upa_sess_open = false;
+            }
             if (!upa_sess_open) {
+              id(upa_last_rx_ms) = millis();
               id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x10, 0xC0, 0, 0, 0, 0, 0});
               upa_sess_open = true;
             } else {
@@ -770,9 +773,10 @@ canbus:
               id(is_night_mode) = can_dbc::decode_night_mode(x);
               id(rheostat_scale) = can_dbc::decode_rheostat_percent(x) / 100.0f;
 
-              float base_b = id(is_night_mode) ? 0.38f : 0.75f;
-              float target_b = base_b * id(rheostat_scale);
-              if (target_b < 0.12f) target_b = 0.12f;
+              float target_b = 0.75f;
+              if (id(is_night_mode)) {
+                target_b = 0.15f + 0.23f * id(rheostat_scale); // Noc: płynnie od 15% do 38%
+              }
 
               static float last_b = -1.0f;
               if (!id(display_sleeping) && fabsf(target_b - last_b) >= 0.015f) {
@@ -806,6 +810,7 @@ canbus:
           - lambda: |-
               if (!id(upa_rev_confirmed) || id(active_page) == 98 || id(active_page) == 99) return;
               id(last_can_rx) = millis();
+              id(upa_last_rx_ms) = millis();
               static uint32_t last_ff_ms = 0;
               if (can_dbc::is_upa_status_first_frame(x)) {
                 last_ff_ms = millis();
@@ -814,7 +819,7 @@ canbus:
                 id(upa_rir_cm) = x[6];
                 id(upa_ror_cm) = x[7];
                 id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
-              } else if (can_dbc::is_upa_status_consec_frame_1(x) && (millis() - last_ff_ms < 250)) {
+              } else if (can_dbc::is_upa_status_consec_frame_1(x) && (millis() - last_ff_ms < 450)) {
                 id(upa_min_cm) = can_dbc::decode_upa_rear_calc_dist_cm(x);
               }
 
