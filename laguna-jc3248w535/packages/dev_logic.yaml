@@ -61,6 +61,24 @@ globals:
   - id: dev_upa_raw
     type: std::string
     initial_value: '"(no reply from 0x76E yet)"'
+  - id: dev_upa_tx_cnt
+    type: uint32_t
+    initial_value: '0'
+  - id: dev_upa_rx_cnt
+    type: uint32_t
+    initial_value: '0'
+  - id: dev_upa_tx_ms
+    type: uint32_t
+    initial_value: '0'
+  - id: dev_upa_last_rx_ms
+    type: uint32_t
+    initial_value: '0'
+  - id: dev_upa_rtt_ms
+    type: uint32_t
+    initial_value: '0'
+  - id: dev_upa_rate_ms
+    type: uint32_t
+    initial_value: '0'
 
 text_sensor:
   - platform: template
@@ -156,6 +174,12 @@ script:
             lv_label_set_text(id(dev_title_lbl), "DEV [5/6]: ACTIVE CAN IDS");
             lv_label_set_text(id(dev_console_lbl), "Scanning discovered CAN IDs...");
           } else {
+            id(dev_upa_tx_cnt) = 0;
+            id(dev_upa_rx_cnt) = 0;
+            id(dev_upa_tx_ms) = 0;
+            id(dev_upa_last_rx_ms) = 0;
+            id(dev_upa_rtt_ms) = 0;
+            id(dev_upa_rate_ms) = 0;
             id(dev_running) = true;
             lv_label_set_text(id(dev_status_badge), "LIVE POLL");
             lv_obj_set_style_text_color(id(dev_status_badge), lv_color_hex(0x38BDF8), 0);
@@ -197,6 +221,12 @@ script:
             id(dev_upa_rir) = 255;
             id(dev_upa_ror) = 255;
             id(dev_upa_min) = 255;
+            id(dev_upa_tx_cnt) = 0;
+            id(dev_upa_rx_cnt) = 0;
+            id(dev_upa_tx_ms) = 0;
+            id(dev_upa_last_rx_ms) = 0;
+            id(dev_upa_rtt_ms) = 0;
+            id(dev_upa_rate_ms) = 0;
             id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x10, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00});
           }
       - if:
@@ -387,6 +417,8 @@ interval:
                   }
                   lv_label_set_text(id(dev_console_lbl), list_txt.c_str());
                 } else if (idx == 5) {
+                  id(dev_upa_tx_ms) = millis();
+                  id(dev_upa_tx_cnt)++;
                   id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00});
                   auto fmt_cm = [](int d, char* out) {
                     if (d >= 254 || d < 0) snprintf(out, 8, "---");
@@ -400,11 +432,13 @@ interval:
                   fmt_cm(id(dev_upa_min), s_min);
 
                   snprintf(buf, sizeof(buf),
-                    "UPA Rear Sensors (0x74E -> 0x76E, cmd 21 02):\n\n"
+                    "UPA Rear Sensors (0x74E -> 0x76E, cmd 21 02):\n"
+                    "  TX:%lu | RX:%lu | RTT:%lums | dt:%lums\n\n"
                     "  ROL (Left Out):  %s   |  RIL (Left In):  %s\n"
                     "  ROR (Right Out): %s   |  RIR (Right In): %s\n\n"
-                    "  CLOSEST DISTANCE: %s\n"
-                    "  RAW: %s",
+                    "  CLOSEST: %s   |  RAW: %s",
+                    (unsigned long)id(dev_upa_tx_cnt), (unsigned long)id(dev_upa_rx_cnt),
+                    (unsigned long)id(dev_upa_rtt_ms), (unsigned long)id(dev_upa_rate_ms),
                     s_rol, s_ril, s_ror, s_rir, s_min, id(dev_upa_raw).c_str());
                   lv_label_set_text(id(dev_console_lbl), buf);
                 }
@@ -494,26 +528,28 @@ canbus:
         then:
           - lambda: |-
               if (id(active_page) != 98) return;
-              id(last_can_rx) = millis();
+              uint32_t now = millis();
+              id(last_can_rx) = now;
               if (x.size() >= 8) {
                 char hex[36];
                 snprintf(hex, sizeof(hex), "%02X %02X %02X %02X %02X %02X %02X %02X",
                   x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);
                 id(dev_upa_raw) = std::string(hex);
 
-                // ISO-TP First Frame for 0x61 0x02 (DataRead.UPAStatusFrame):
-                // x[0]=0x10, x[1]=len(0x11), x[2]=0x61 (B1), x[3]=0x02 (B2),
-                // x[4]=ROL (B3), x[5]=RIL (B4), x[6]=RIR (B5), x[7]=ROR (B6)
                 if ((x[0] & 0xF0) == 0x10 && x[2] == 0x61 && x[3] == 0x02) {
+                  if (id(dev_upa_tx_ms) > 0 && now >= id(dev_upa_tx_ms)) id(dev_upa_rtt_ms) = now - id(dev_upa_tx_ms);
+                  if (id(dev_upa_last_rx_ms) > 0 && now >= id(dev_upa_last_rx_ms)) id(dev_upa_rate_ms) = now - id(dev_upa_last_rx_ms);
+                  id(dev_upa_last_rx_ms) = now;
+                  id(dev_upa_rx_cnt)++;
+
                   id(dev_upa_rol) = x[4];
                   id(dev_upa_ril) = x[5];
                   id(dev_upa_rir) = x[6];
                   id(dev_upa_ror) = x[7];
-                  // Send ISO-TP Flow Control (CTS) to receive Consecutive Frames (0x21, 0x22)
                   id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
                 }
-                // Consecutive Frame 1 (0x21): x[1] = firstbyte 7 = Rear_Calculated_Distance
                 else if (x[0] == 0x21) {
                   id(dev_upa_min) = x[1];
                 }
               }
+
