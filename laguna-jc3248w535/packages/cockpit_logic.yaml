@@ -233,14 +233,12 @@ interval:
     then:
       - lambda: |-
           static uint8_t rev_ticks = 0;
-          static bool upa_sess_open = false;
 
           if (id(gear_reverse)) {
             if (rev_ticks < 3) rev_ticks++;
             id(upa_rev_confirmed) = (rev_ticks >= 3);
           } else {
             rev_ticks = 0;
-            upa_sess_open = false;
             id(upa_rev_confirmed) = false;
             id(upa_rol_cm) = 255; id(upa_ril_cm) = 255;
             id(upa_rir_cm) = 255; id(upa_ror_cm) = 255;
@@ -249,16 +247,13 @@ interval:
 
           bool on_radar_pg = (id(active_page) == 0 || id(active_page) == 3);
           if (id(upa_rev_confirmed) && on_radar_pg) {
-            if (upa_sess_open && (millis() - id(upa_last_rx_ms) > 700)) {
-              upa_sess_open = false;
-            }
-            if (!upa_sess_open) {
-              id(upa_last_rx_ms) = millis();
-              id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x10, 0xC0, 0, 0, 0, 0, 0});
-              upa_sess_open = true;
-            } else {
-              id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0, 0, 0, 0, 0});
-            }
+            id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0, 0, 0, 0, 0});
+          }
+
+          if (id(upa_last_rx_ms) > 0 && (millis() - id(upa_last_rx_ms) > 800)) {
+            id(upa_rol_cm) = 255; id(upa_ril_cm) = 255;
+            id(upa_rir_cm) = 255; id(upa_ror_cm) = 255;
+            id(upa_min_cm) = 255;
           }
 
           int d_rol = (id(upa_rol_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_rol_cm) : 255;
@@ -771,12 +766,10 @@ canbus:
           - lambda: |-
               id(last_can_rx) = millis();
               id(is_night_mode) = can_dbc::decode_night_mode(x);
-              id(rheostat_scale) = can_dbc::decode_rheostat_percent(x) / 100.0f;
+              float raw_scale = can_dbc::decode_rheostat_percent(x) / 100.0f;
+              id(rheostat_scale) = (raw_scale <= 0.50f) ? 0.0f : ((raw_scale - 0.50f) * 2.0f);
 
-              float target_b = 0.75f;
-              if (id(is_night_mode)) {
-                target_b = 0.15f + 0.23f * id(rheostat_scale); // Noc: płynnie od 15% do 38%
-              }
+              float target_b = id(is_night_mode) ? (0.22f + 0.16f * id(rheostat_scale)) : 0.75f;
 
               static float last_b = -1.0f;
               if (!id(display_sleeping) && fabsf(target_b - last_b) >= 0.015f) {
