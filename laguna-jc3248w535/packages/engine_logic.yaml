@@ -266,13 +266,13 @@ canbus:
               id(eng_pid_ready) = true;
               if (x.size() >= 4) {
                 char hex_buf[24];
-                snprintf(hex_buf, sizeof(hex_buf), "%02X %02X %02X %02X", x.at(0), x.at(1), x.at(2), x.at(3));
+                snprintf(hex_buf, sizeof(hex_buf), "%02X %02X %02X %02X", x[0], x[1], x[2], x[3]);
                 id(eng_last_rx_hex) = std::string(hex_buf);
               }
-              if (x.size() >= 4 && x.at(1) == 0x41) {
-                uint8_t pid = x.at(2);
-                uint8_t a = x.at(3);
-                uint8_t b = (x.size() >= 5) ? x.at(4) : 0;
+              if (x.size() >= 4 && x[1] == 0x41) {
+                uint8_t pid = x[2];
+                uint8_t a = x[3];
+                uint8_t b = (x.size() >= 5) ? x[4] : 0;
                 id(eng_obd_valid) = true;
                 if (pid == 0x0E) id(eng_ign_adv) = (a * 0.5f) - 64.0f;
                 else if (pid == 0x14) id(eng_o2_volt) = a * 0.005f;

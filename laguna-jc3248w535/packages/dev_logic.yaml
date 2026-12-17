@@ -450,15 +450,15 @@ canbus:
         then:
           - lambda: |-
               if (id(active_page) != 98) return;
-              if (x.size() >= 7 && x.at(1) == 0x41) {
-                uint32_t mask = ((uint32_t)x.at(3) << 24) |
-                                ((uint32_t)x.at(4) << 16) |
-                                ((uint32_t)x.at(5) << 8)  |
-                                (uint32_t)x.at(6);
-                if (x.at(2) == 0x00) {
+              if (x.size() >= 7 && x[1] == 0x41) {
+                uint32_t mask = ((uint32_t)x[3] << 24) |
+                                ((uint32_t)x[4] << 16) |
+                                ((uint32_t)x[5] << 8)  |
+                                (uint32_t)x[6];
+                if (x[2] == 0x00) {
                   id(dev_pid_mask_00) = mask;
                   id(dev_pid_got_00) = true;
-                } else if (x.at(2) == 0x20) {
+                } else if (x[2] == 0x20) {
                   id(dev_pid_mask_20) = mask;
                   id(dev_pid_got_20) = true;
                 }
@@ -482,9 +482,9 @@ canbus:
               id(eng_alt_watts) = can_dbc::decode_alternator_power_w(x);
               char hex[24];
               snprintf(hex, sizeof(hex), "%02X %02X %02X %02X %02X",
-                x.size() > 0 ? x.at(0) : 0, x.size() > 1 ? x.at(1) : 0,
-                x.size() > 2 ? x.at(2) : 0, x.size() > 3 ? x.at(3) : 0,
-                x.size() > 4 ? x.at(4) : 0);
+                x.size() > 0 ? x[0] : 0, x.size() > 1 ? x[1] : 0,
+                x.size() > 2 ? x[2] : 0, x.size() > 3 ? x[3] : 0,
+                x.size() > 4 ? x[4] : 0);
               id(dev_raw_212) = std::string(hex);
 
       - can_id: 0x5DE
@@ -511,9 +511,9 @@ canbus:
               }
               char hex[32];
               snprintf(hex, sizeof(hex), "%02X %02X %02X %02X %02X %02X",
-                x.size() > 0 ? x.at(0) : 0, x.size() > 1 ? x.at(1) : 0,
-                x.size() > 2 ? x.at(2) : 0, x.size() > 3 ? x.at(3) : 0,
-                x.size() > 4 ? x.at(4) : 0, x.size() > 5 ? x.at(5) : 0);
+                x.size() > 0 ? x[0] : 0, x.size() > 1 ? x[1] : 0,
+                x.size() > 2 ? x[2] : 0, x.size() > 3 ? x[3] : 0,
+                x.size() > 4 ? x[4] : 0, x.size() > 5 ? x[5] : 0);
               id(dev_raw_66a) = std::string(hex);
 
       - can_id: 0x6F8

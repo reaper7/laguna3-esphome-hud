@@ -681,22 +681,22 @@ canbus:
           - lambda: |-
               if (id(active_page) != 0) return;
               // Positive response to ClearDiagnosticInformation (0x54)
-              if (x.size() >= 2 && x.at(1) == 0x54) {
+              if (x.size() >= 2 && x[1] == 0x54) {
                 id(dtc_found) = false;
                 id(dtc_ignored) = false;
                 id(dtc_code_str) = "";
                 return;
               }
               // Single-frame response to ReadDTCInformation (0x59 0x02)
-              if (x.size() >= 4 && x.at(1) == 0x59 && x.at(2) == 0x02) {
-                uint8_t pci_len = x.at(0) & 0x0F;
+              if (x.size() >= 4 && x[1] == 0x59 && x[2] == 0x02) {
+                uint8_t pci_len = x[0] & 0x0F;
                 if (pci_len >= 6 && x.size() >= 7) {
                   std::string report = "";
                   // Parse all 3-byte DTC records present in single frame (starting at byte 4)
                   for (size_t i = 4; i + 2 < x.size() && i <= (size_t)pci_len; i += 3) {
-                    uint8_t b1 = x.at(i);
-                    uint8_t b2 = x.at(i + 1);
-                    uint8_t st = x.at(i + 2);
+                    uint8_t b1 = x[i];
+                    uint8_t b2 = x[i + 1];
+                    uint8_t st = x[i + 2];
                     if (b1 == 0 && b2 == 0) continue;
 
                     char p_type = 'P';
@@ -737,12 +737,12 @@ canbus:
                 }
               }
               // ISO-TP First Frame (0x10 len 0x59 0x02 ...) if >1 DTC returned by ECU
-              else if (x.size() >= 8 && (x.at(0) & 0xF0) == 0x10 && x.at(2) == 0x59 && x.at(3) == 0x02) {
-                uint16_t total_len = (((uint16_t)(x.at(0) & 0x0F)) << 8) | x.at(1);
+              else if (x.size() >= 8 && (x[0] & 0xF0) == 0x10 && x[2] == 0x59 && x[3] == 0x02) {
+                uint16_t total_len = (((uint16_t)(x[0] & 0x0F)) << 8) | x[1];
                 int dtc_count = (total_len >= 3) ? ((total_len - 3) / 3) : 1;
-                uint8_t b1 = x.at(5);
-                uint8_t b2 = x.at(6);
-                uint8_t st = x.at(7);
+                uint8_t b1 = x[5];
+                uint8_t b2 = x[6];
+                uint8_t st = x[7];
                 char p_type = 'P';
                 uint8_t prefix = (b1 >> 6) & 0x03;
                 if (prefix == 1) p_type = 'C';
