@@ -320,19 +320,10 @@ interval:
             }
           }
 
-  # Medium 2 Hz UI update for backlight, CAN timeout reset, combined indicators, and telemetry cards
+  # Medium 2 Hz UI update for CAN timeout reset, combined indicators, and telemetry cards
   - interval: 500ms
     then:
       - lambda: |-
-          static int last_night_state = -1;
-          int cur_night = id(is_night_mode) ? 1 : 0;
-          if (cur_night != last_night_state) {
-            last_night_state = cur_night;
-            auto call = id(backlight).turn_on();
-            call.set_brightness(cur_night ? 0.38f : 0.75f);
-            call.perform();
-          }
-
           if (id(last_can_rx) > 0 && (millis() - id(last_can_rx) > 1500)) {
             id(engine_rpm) = 0;
             id(vehicle_speed) = 0;
@@ -522,6 +513,7 @@ interval:
                 if (dtc_modal_state != last_dtc_modal || force_redraw) {
                   last_dtc_modal = dtc_modal_state;
                   if (show_dtc_modal) {
+                    lv_obj_set_hidden(id(park_radar_overlay), true);
                     lv_label_set_text(id(dtc_msgbox_title), "ECU DIAGNOSTIC FAULT");
                     lv_obj_set_style_text_color(id(dtc_msgbox_title), lv_color_hex(0xF85149), 0);
                     lv_label_set_text(id(dtc_msgbox_body), id(dtc_code_str).c_str());
@@ -566,9 +558,21 @@ interval:
       - if:
           condition:
             lambda: |-
+              static uint8_t stop_ticks = 0;
               if (id(active_page) != 0) return false;
-              if (id(engine_rpm) > 300) id(engine_was_running) = true;
-              return id(engine_was_running) && id(engine_rpm) == 0 && (millis() - id(last_can_rx) < 1000);
+              if (id(engine_rpm) > 300) {
+                id(engine_was_running) = true;
+                stop_ticks = 0;
+                return false;
+              }
+              if (id(engine_was_running) && id(engine_rpm) == 0 && (millis() - id(last_can_rx) < 1000)) {
+                stop_ticks++;
+                if (stop_ticks >= 2) {
+                  stop_ticks = 0;
+                  return true;
+                }
+              }
+              return false;
           then:
             - lambda: 'id(engine_was_running) = false;'
             - script.execute: check_dtc_uds

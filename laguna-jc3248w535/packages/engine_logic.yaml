@@ -48,6 +48,19 @@ globals:
     type: int
     initial_value: '0'
 
+script:
+  - id: reset_engine_ui
+    then:
+      - lambda: |-
+          id(eng_obd_valid) = false;
+          id(eng_poll_idx) = 0;
+          id(eng_pid_ready) = true;
+          id(eng_last_tx_ms) = 0;
+          id(eng_last_rx_hex) = "";
+          id(eng_torque_nm) = 0.0f;
+          id(eng_alt_pct) = 0;
+          id(eng_alt_watts) = 0;
+
 interval:
   # Sequenced OBD2 state machine (strictly standstill + engine running, 7 verified M4R PIDs)
   - interval: 35ms

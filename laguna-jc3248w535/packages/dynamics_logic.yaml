@@ -72,6 +72,30 @@ globals:
     type: uint32_t
     initial_value: '0'
 
+script:
+  - id: reset_dynamics_ui
+    then:
+      - lambda: |-
+          id(dyn_lon_g) = 0.0f;
+          id(dyn_lat_g) = 0.0f;
+          id(dyn_yaw_rate) = 0.0f;
+          id(dyn_steer_deg) = 0.0f;
+          id(dyn_steer_spd) = 0.0f;
+          id(dyn_spd_fl) = 0.0f;
+          id(dyn_spd_fr) = 0.0f;
+          id(dyn_spd_rl) = 0.0f;
+          id(dyn_spd_rr) = 0.0f;
+          id(dyn_clutch_pct) = 0;
+          id(dyn_clutch_min_sw) = false;
+          id(dyn_clutch_max_sw) = false;
+          id(dyn_brk_bar) = 0.0f;
+          id(dyn_brk_sw_on) = false;
+          id(dyn_throttle_pct) = 0;
+          id(dyn_abs_until) = 0;
+          id(dyn_asr_until) = 0;
+          id(dyn_esp_until) = 0;
+          id(dyn_msr_until) = 0;
+
 interval:
   # 20 Hz UI updater for Vehicle Dynamics & all 3 Pedals (active_page == 1)
   - interval: 50ms

@@ -40,6 +40,16 @@ script:
             lambda: 'return target_page == 0;'
           then:
             - script.execute: reset_cockpit_ui
+      - if:
+          condition:
+            lambda: 'return target_page == 1;'
+          then:
+            - script.execute: reset_dynamics_ui
+      - if:
+          condition:
+            lambda: 'return target_page == 2;'
+          then:
+            - script.execute: reset_engine_ui
       - script.execute: update_nav_dots
       - if:
           condition:
