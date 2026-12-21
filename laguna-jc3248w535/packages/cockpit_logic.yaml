@@ -773,7 +773,10 @@ canbus:
               float raw_scale = can_dbc::decode_rheostat_percent(x) / 100.0f;
               id(rheostat_scale) = (raw_scale <= 0.50f) ? 0.0f : ((raw_scale - 0.50f) * 2.0f);
 
-              float target_b = id(is_night_mode) ? (0.22f + 0.16f * id(rheostat_scale)) : 0.75f;
+              float night_span = hud_defaults::BRIGHT_NIGHT_MAX - hud_defaults::BRIGHT_NIGHT_MIN;
+              float target_b = id(is_night_mode)
+                  ? (hud_defaults::BRIGHT_NIGHT_MIN + night_span * id(rheostat_scale))
+                  : hud_defaults::BRIGHT_DAY;
 
               static float last_b = -1.0f;
               if (!id(display_sleeping) && fabsf(target_b - last_b) >= 0.015f) {

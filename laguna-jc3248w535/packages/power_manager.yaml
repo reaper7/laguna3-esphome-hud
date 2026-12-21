@@ -21,7 +21,10 @@ script:
             - script.execute: reset_cockpit_ui
             - lvgl.page.show: main_page
             - lambda: |-
-                float target_b = id(is_night_mode) ? (0.22f + 0.16f * id(rheostat_scale)) : 0.75f;
+                float night_span = hud_defaults::BRIGHT_NIGHT_MAX - hud_defaults::BRIGHT_NIGHT_MIN;
+                float target_b = id(is_night_mode)
+                    ? (hud_defaults::BRIGHT_NIGHT_MIN + night_span * id(rheostat_scale))
+                    : hud_defaults::BRIGHT_DAY;
                 auto call = id(backlight).turn_on();
                 call.set_brightness(target_b);
                 call.perform();
