@@ -233,34 +233,56 @@ interval:
     then:
       - lambda: |-
           static uint8_t rev_ticks = 0;
+          static uint8_t poll_div = 0;
+          static uint32_t last_applied_rx_ms = 0;
+          static uint32_t last_valid_upa_ms = 0;
+          static int hold_rol = 255, hold_ril = 255, hold_rir = 255, hold_ror = 255, hold_min = 255;
 
           if (id(gear_reverse)) {
             if (rev_ticks < 3) rev_ticks++;
             id(upa_rev_confirmed) = (rev_ticks >= 3);
           } else {
             rev_ticks = 0;
+            poll_div = 0;
+            last_applied_rx_ms = 0;
+            last_valid_upa_ms = 0;
             id(upa_rev_confirmed) = false;
             id(upa_rol_cm) = 255; id(upa_ril_cm) = 255;
             id(upa_rir_cm) = 255; id(upa_ror_cm) = 255;
             id(upa_min_cm) = 255;
+            hold_rol = hold_ril = hold_rir = hold_ror = hold_min = 255;
           }
 
+          uint32_t now_ms = millis();
           bool on_radar_pg = (id(active_page) == 0 || id(active_page) == 3);
+
+          // Odpytuj UPA co ~400 ms podczas potwierdzonego wstecznego (niezależnie od chwilowego braku RX)
           if (id(upa_rev_confirmed) && on_radar_pg) {
-            id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0, 0, 0, 0, 0});
+            poll_div++;
+            if (poll_div >= 2) {
+              poll_div = 0;
+              id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x02, 0x21, 0x02, 0, 0, 0, 0, 0});
+            }
           }
 
-          if (id(upa_last_rx_ms) > 0 && (millis() - id(upa_last_rx_ms) > 800)) {
-            id(upa_rol_cm) = 255; id(upa_ril_cm) = 255;
-            id(upa_rir_cm) = 255; id(upa_ror_cm) = 255;
-            id(upa_min_cm) = 255;
+          // Zastosuj każdą nową ramkę 0x76E (nawet jeśli przyszła z opóźnieniem > 600 ms)
+          if (id(upa_rev_confirmed) && id(upa_last_rx_ms) > 0 && id(upa_last_rx_ms) != last_applied_rx_ms) {
+            last_applied_rx_ms = id(upa_last_rx_ms);
+            hold_rol = (id(upa_rol_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_rol_cm) : 255;
+            hold_ril = (id(upa_ril_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_ril_cm) : 255;
+            hold_rir = (id(upa_rir_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_rir_cm) : 255;
+            hold_ror = (id(upa_ror_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_ror_cm) : 255;
+            hold_min = (id(upa_min_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_min_cm) : 255;
+            last_valid_upa_ms = now_ms;
           }
 
-          int d_rol = (id(upa_rol_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_rol_cm) : 255;
-          int d_ril = (id(upa_ril_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_ril_cm) : 255;
-          int d_rir = (id(upa_rir_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_rir_cm) : 255;
-          int d_ror = (id(upa_ror_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_ror_cm) : 255;
-          int d_min = (id(upa_min_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_min_cm) : 255;
+          // Krótszy hold (1400 ms) pod jazdę: świeższa reakcja przy cofaniu, mniejsze miganie przy gubieniu ramek
+          bool hold_active = id(upa_rev_confirmed) && (last_valid_upa_ms > 0) && ((now_ms - last_valid_upa_ms) <= 1400);
+          int d_rol = hold_active ? hold_rol : 255;
+          int d_ril = hold_active ? hold_ril : 255;
+          int d_rir = hold_active ? hold_rir : 255;
+          int d_ror = hold_active ? hold_ror : 255;
+          int d_min = hold_active ? hold_min : 255;
 
           bool has_obstacle = (d_rol < 255 || d_ril < 255 || d_rir < 255 || d_ror < 255 || d_min < 255);
           auto zone_color = [](int d) -> uint32_t {
@@ -271,15 +293,14 @@ interval:
           };
 
           if (id(active_page) == 0) {
-            if (!id(upa_rev_confirmed) || !has_obstacle) {
+            if (!id(upa_rev_confirmed) || !hold_active || !has_obstacle) {
               lv_obj_set_hidden(id(park_radar_overlay), true);
               return;
             }
             lv_obj_set_hidden(id(park_radar_overlay), false);
 
             int closest = 255;
-            int vals[5] = {d_rol, d_ril, d_rir, d_ror,
-                           (id(upa_min_cm) <= can_dbc::UPA_MAX_INNER_CM) ? id(upa_min_cm) : 255};
+            int vals[5] = {d_rol, d_ril, d_rir, d_ror, d_min};
             for (int k = 0; k < 5; k++) {
               if (vals[k] < closest) closest = vals[k];
             }
@@ -311,7 +332,7 @@ interval:
             draw_col(d_rir, id(rad_rir_1), id(rad_rir_2), id(rad_rir_3), id(rad_rir_4), id(rad_rir_val));
             draw_col(d_ror, id(rad_ror_1), id(rad_ror_2), id(rad_ror_3), id(rad_ror_4), id(rad_ror_val));
           } else if (id(active_page) == 3) {
-            bool vis = id(upa_rev_confirmed);
+            bool vis = id(upa_rev_confirmed) && hold_active;
             lv_obj_t* bars[4] = {id(b_upa_rol), id(b_upa_ril), id(b_upa_rir), id(b_upa_ror)};
             int dists[4] = {d_rol, d_ril, d_rir, d_ror};
             for (int i = 0; i < 4; i++) {
@@ -368,6 +389,13 @@ interval:
                   lv_obj_set_style_bg_color(id(pill_doors), lv_color_hex(bg), 0);
                   lv_obj_set_style_border_color(id(pill_doors), lv_color_hex(brd), 0);
                   lv_obj_set_style_text_color(id(lbl_doors), lv_color_hex(txt), 0);
+                }
+
+                static int last_night_mode_ui = -1;
+                int cur_night_ui = id(is_night_mode) ? 1 : 0;
+                if (cur_night_ui != last_night_mode_ui || force_redraw) {
+                  last_night_mode_ui = cur_night_ui;
+                  lv_label_set_text(id(lbl_light_mode), (cur_night_ui == 1) ? "\U000F0594" : "\U000F05A8");
                 }
 
                 static int last_ext = -999;
@@ -809,18 +837,21 @@ canbus:
         then:
           - lambda: |-
               if (!id(upa_rev_confirmed) || id(active_page) == 98 || id(active_page) == 99) return;
-              id(last_can_rx) = millis();
-              id(upa_last_rx_ms) = millis();
+              uint32_t now_ms = millis();
+              id(last_can_rx) = now_ms;
               static uint32_t last_ff_ms = 0;
               if (can_dbc::is_upa_status_first_frame(x)) {
-                last_ff_ms = millis();
+                last_ff_ms = now_ms;
                 id(upa_rol_cm) = x[4];
                 id(upa_ril_cm) = x[5];
                 id(upa_rir_cm) = x[6];
                 id(upa_ror_cm) = x[7];
+                id(upa_min_cm) = 255;
+                id(upa_last_rx_ms) = now_ms;
                 id(laguna_can)->send_data(can_dbc::ID_UPA_REQ, false, {0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
-              } else if (can_dbc::is_upa_status_consec_frame_1(x) && (millis() - last_ff_ms < 450)) {
+              } else if (can_dbc::is_upa_status_consec_frame_1(x) && (now_ms - last_ff_ms < 450)) {
                 id(upa_min_cm) = can_dbc::decode_upa_rear_calc_dist_cm(x);
+                id(upa_last_rx_ms) = now_ms;
               }
 
       # 16. Cluster Status & Low Fuel Warning Flag - ID 0x4F8 (CLUSTER_CANHS_RNr_01)

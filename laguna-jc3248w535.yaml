@@ -185,6 +185,8 @@ font:
       - "\U000F09C7"  # mdi-arrow-up-bold-outline (FreeShift UpShift)
       - "\U000F0F40"  # mdi-car-shift-pattern (Gear indicator icon)
       - "\U000F09BF"  # mdi-arrow-down-bold-outline (FreeShift DownShift)
+      - "\U000F05A8"  # mdi-white-balance-sunny (Daylight sensor 0x5EE)
+      - "\U000F0594"  # mdi-weather-night (Night sensor 0x5EE)
 
 display:
   - platform: mipi_spi
