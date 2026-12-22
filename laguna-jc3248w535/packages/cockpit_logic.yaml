@@ -551,6 +551,15 @@ interval:
                   }
                 }
 
+                static int last_dtc_badge_color_state = -1;
+                int dtc_badge_state = id(dtc_found) ? 2 : (id(dtc_pending_nvs) ? 1 : 0);
+                if (dtc_badge_state != last_dtc_badge_color_state || force_redraw) {
+                  last_dtc_badge_color_state = dtc_badge_state;
+                  uint32_t col = (dtc_badge_state == 2) ? 0xF85149
+                               : ((dtc_badge_state == 1) ? 0xF59E0B : 0x484F58);
+                  lv_obj_set_style_text_color(id(lbl_dtc_pending_badge), lv_color_hex(col), 0);
+                }
+
                 static int last_batt_dv = -1;
                 static int last_cold_eng = -1;
                 bool cold_engine = (id(temp_coolant) < 70);
@@ -579,26 +588,20 @@ interval:
     then:
       - if:
           condition:
-            lambda: 'return id(active_page) == 0 && !id(dtc_checked_boot) && id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1000);'
+            lambda: 'return id(active_page) == 0 && !id(dtc_checked_boot) && id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 2500);'
           then:
             - lambda: 'id(dtc_checked_boot) = true;'
             - script.execute: check_dtc_uds
       - if:
           condition:
             lambda: |-
-              static uint8_t stop_ticks = 0;
               if (id(active_page) != 0) return false;
               if (id(engine_rpm) > 300) {
                 id(engine_was_running) = true;
-                stop_ticks = 0;
                 return false;
               }
-              if (id(engine_was_running) && id(engine_rpm) == 0 && (millis() - id(last_can_rx) < 1000)) {
-                stop_ticks++;
-                if (stop_ticks >= 2) {
-                  stop_ticks = 0;
-                  return true;
-                }
+              if (id(engine_was_running) && id(engine_rpm) == 0 && id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 2500)) {
+                return true;
               }
               return false;
           then:
@@ -712,6 +715,7 @@ canbus:
               if (x.size() >= 2 && x[1] == 0x54) {
                 id(dtc_found) = false;
                 id(dtc_ignored) = false;
+                id(dtc_pending_nvs) = false;
                 id(dtc_code_str) = "";
                 return;
               }
@@ -755,12 +759,15 @@ canbus:
                   if (!report.empty()) {
                     id(dtc_code_str) = report;
                     id(dtc_found) = true;
+                    id(dtc_pending_nvs) = true;
                   } else {
                     id(dtc_found) = false;
+                    id(dtc_pending_nvs) = false;
                     id(dtc_code_str) = "";
                   }
                 } else {
                   id(dtc_found) = false;
+                  id(dtc_pending_nvs) = false;
                   id(dtc_code_str) = "";
                 }
               }
@@ -782,6 +789,7 @@ canbus:
                   p_type, b1 & 0x3F, b2, st_txt, dtc_count - 1);
                 id(dtc_code_str) = std::string(line);
                 id(dtc_found) = true;
+                id(dtc_pending_nvs) = true;
               }
 
       # 11. Electric Parking Brake (APB) Status - ID 0x66F

@@ -98,6 +98,10 @@ globals:
   - id: dtc_checked_boot
     type: bool
     initial_value: 'false'
+  - id: dtc_pending_nvs
+    type: bool
+    restore_value: true
+    initial_value: 'false'
   - id: engine_was_running
     type: bool
     initial_value: 'false'
@@ -307,7 +311,7 @@ script:
     then:
       - if:
           condition:
-            lambda: 'return id(vehicle_speed) == 0 && id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 1500);'
+            lambda: 'return id(vehicle_speed) == 0 && id(last_can_rx) > 0 && (millis() - id(last_can_rx) < 2500);'
           then:
             - lambda: 'id(dtc_ignored) = false;'
             - canbus.send:
@@ -324,7 +328,7 @@ script:
               return id(vehicle_speed) == 0 &&
                      id(dtc_found) &&
                      id(last_can_rx) > 0 &&
-                     (millis() - id(last_can_rx) < 1500);
+                     (millis() - id(last_can_rx) < 2500);
           then:
             - if:
                 condition:
@@ -407,6 +411,8 @@ script:
 
           lv_obj_set_style_text_color(id(lbl_shift_up), lv_color_hex(0x242C38), 0);
           lv_obj_set_style_text_color(id(lbl_shift_down), lv_color_hex(0x242C38), 0);
+
+          lv_obj_set_style_text_color(id(lbl_dtc_pending_badge), lv_color_hex(0x484F58), 0);
 
   # 1.5-second startup needle sweep (0 -> max -> 0) for RPM meter, digital RPM, and speedometer
   - id: run_boot_sweep

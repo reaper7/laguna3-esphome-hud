@@ -205,10 +205,10 @@ lvgl:
                   text_color: 0x484F58
                   text: "\U000F0C4B"
 
-        # Ambient light sensor indicator (Sun / Moon from 0x5EE, borderless, aligned Y: 8)
+        # Ambient light sensor indicator (Sun / Moon from 0x5EE, borderless, aligned Y: 8, left of meter axis)
         - obj:
             id: pill_light_mode
-            x: 268
+            x: 108
             y: 8
             width: 28
             height: 40
@@ -222,6 +222,24 @@ lvgl:
                   text_font: font_tile_icons
                   text_color: 0x484F58
                   text: "\U000F05A8"
+
+        # Pending DTC reminder badge (NVS, always visible, neutral when clean, amber/red when flagged)
+        - obj:
+            id: pill_dtc_pending_badge
+            x: 268
+            y: 8
+            width: 28
+            height: 40
+            bg_opa: TRANSP
+            border_width: 0
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_dtc_pending_badge
+                  align: CENTER
+                  text_font: font_tile_icons
+                  text_color: 0x484F58
+                  text: "\U000F1814"
 
         # ================= CENTER: RPM METER & SPEED/GEAR DIAL (x: 64) =================
         - meter:
