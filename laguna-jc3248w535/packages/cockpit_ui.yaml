@@ -14,18 +14,17 @@ lvgl:
             then:
               - script.execute: nav_prev_page
       widgets:
-        # ================= LEFT COLUMN: LIGHTS, BRAKES, A/C & ENGINE BARS =================
-        # Upper lighting row (y: 8): Low/Position lights (left) & High beam (right)
+        # ================= FIRST LEFT COLUMN: 6x 40x40 PILLS (x: 4, gaps: 11,12,12,12,11) =================
         - obj:
             id: pill_low
-            x: 8
-            y: 8
-            width: 44
-            height: 40
+            x: !lambda 'return hud_defaults::LEFT_MARGIN;'
+            y: !lambda 'return hud_defaults::pill_row_y(0);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
             bg_color: 0x161B22
             border_width: 1
             border_color: 0x8B949E
-            radius: 8
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
             pad_all: 0
             widgets:
               - label:
@@ -37,14 +36,14 @@ lvgl:
 
         - obj:
             id: pill_high
-            x: 8
-            y: 56
-            width: 44
-            height: 40
+            x: !lambda 'return hud_defaults::LEFT_MARGIN;'
+            y: !lambda 'return hud_defaults::pill_row_y(1);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
             bg_color: 0x161B22
             border_width: 1
             border_color: 0x8B949E
-            radius: 8
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
             pad_all: 0
             widgets:
               - label:
@@ -54,126 +53,16 @@ lvgl:
                   text_color: 0x484F58
                   text: "\U000F0C4C"
 
-        # Left upper-2 (y: 56): Combined Parking Brake (priority 1, default) & Foot Brake (priority 2)
-        - obj:
-            id: pill_brake
-            x: 58
-            y: 266
-            width: 44
-            height: 40
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 8
-            pad_all: 0
-            widgets:
-              - label:
-                  id: lbl_brake
-                  align: CENTER
-                  text_font: font_car_icons
-                  text_color: 0x484F58
-                  text: "\U000F0D5F"
-
-        # Middle telemetry bars: Left = Throttle ('T'), Right = Engine Load ('L')
-        - obj:
-            x: 9
-            y: 103
-            width: 20
-            height: 17
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 4
-            pad_all: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text_font: font_tiny
-                  text_color: 0x8B949E
-                  text: "T"
-
-        - obj:
-            x: 35
-            y: 103
-            width: 20
-            height: 17
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 4
-            pad_all: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text_font: font_tiny
-                  text_color: 0x8B949E
-                  text: "L"
-
-        - bar:
-            id: bar_pedal_req
-            x: 9
-            y: 122
-            width: 20
-            height: 86
-            min_value: 0
-            max_value: 100
-            value: 0
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 4
-            indicator:
-              bg_color: 0x38BDF8
-              radius: 3
-
-        - bar:
-            id: bar_engine_load
-            x: 35
-            y: 122
-            width: 20
-            height: 86
-            min_value: 0
-            max_value: 100
-            value: 0
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 4
-            indicator:
-              bg_color: 0x3FB950
-              radius: 3
-
-        # Lower-upper row (y: 218): A/C Compressor Clutch engaged indicator (0x212)
-        - obj:
-            id: pill_ac_clutch
-            x: 302
-            y: 266
-            width: 44
-            height: 40
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 8
-            pad_all: 0
-            widgets:
-              - label:
-                  id: lbl_ac_clutch
-                  align: CENTER
-                  text_font: font_car_icons
-                  text_color: 0x484F58
-                  text: "\U000F1936"
-
-        # Lower lighting row (y: 266): Front fog (left) & Rear fog (right)
         - obj:
             id: pill_fog_front
-            x: 8
-            y: 218
-            width: 44
-            height: 40
+            x: !lambda 'return hud_defaults::LEFT_MARGIN;'
+            y: !lambda 'return hud_defaults::pill_row_y(2);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
             bg_color: 0x161B22
             border_width: 1
             border_color: 0x8B949E
-            radius: 8
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
             pad_all: 0
             widgets:
               - label:
@@ -185,14 +74,14 @@ lvgl:
 
         - obj:
             id: pill_fog_rear
-            x: 8
-            y: 266
-            width: 44
-            height: 40
+            x: !lambda 'return hud_defaults::LEFT_MARGIN;'
+            y: !lambda 'return hud_defaults::pill_row_y(3);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
             bg_color: 0x161B22
             border_width: 1
             border_color: 0x8B949E
-            radius: 8
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
             pad_all: 0
             widgets:
               - label:
@@ -205,33 +94,55 @@ lvgl:
                   text_color: 0x484F58
                   text: "\U000F0C4B"
 
-        # Ambient light sensor indicator (Sun / Moon from 0x5EE, borderless, aligned Y: 8, left of meter axis)
+        - obj:
+            id: pill_brake
+            x: !lambda 'return hud_defaults::LEFT_MARGIN;'
+            y: !lambda 'return hud_defaults::pill_row_y(4);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_brake
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0D5F"
+
         - obj:
             id: pill_light_mode
-            x: 108
-            y: 8
-            width: 28
-            height: 40
-            bg_opa: TRANSP
-            border_width: 0
+            x: !lambda 'return hud_defaults::LEFT_MARGIN;'
+            y: !lambda 'return hud_defaults::pill_row_y(5);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
             pad_all: 0
             widgets:
               - label:
                   id: lbl_light_mode
                   align: CENTER
                   text_font: font_tile_icons
-                  text_color: 0x484F58
+                  text_color: 0x8B949E
                   text: "\U000F05A8"
 
-        # Pending DTC reminder badge (NVS, always visible, neutral when clean, amber/red when flagged)
+        # ================= SECOND LEFT COLUMN: 40x40 PILLS ==========================================
         - obj:
             id: pill_dtc_pending_badge
-            x: 268
-            y: 8
-            width: 28
-            height: 40
-            bg_opa: TRANSP
-            border_width: 0
+            x: !lambda 'return hud_defaults::SECOND_COL_X;'
+            y: !lambda 'return hud_defaults::pill_row_y(0);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
             pad_all: 0
             widgets:
               - label:
@@ -241,13 +152,143 @@ lvgl:
                   text_color: 0x484F58
                   text: "\U000F1814"
 
-        # ================= CENTER: RPM METER & SPEED/GEAR DIAL (x: 64) =================
+        - obj:
+            id: pill_doors
+            x: !lambda 'return hud_defaults::SECOND_COL_X;'
+            y: !lambda 'return hud_defaults::pill_row_y(1);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_doors
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0B6B"
+
+        # ================= SECOND COLUMN (y: 111..203): VERTICAL T & L =============================
+        - obj:
+            x: !lambda 'return hud_defaults::TL_BAR_T_X;'
+            y: !lambda 'return hud_defaults::TL_TOP_Y;'
+            width: !lambda 'return hud_defaults::TL_SUB_W;'
+            height: !lambda 'return hud_defaults::TL_LABEL_H;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 3
+            pad_all: 0
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "T"
+
+        - bar:
+            id: bar_pedal_req
+            x: !lambda 'return hud_defaults::TL_BAR_T_X;'
+            y: !lambda 'return hud_defaults::TL_BAR_Y;'
+            width: !lambda 'return hud_defaults::TL_SUB_W;'
+            height: !lambda 'return hud_defaults::TL_BAR_H;'
+            min_value: 0
+            max_value: 100
+            value: 0
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 3
+            pad_all: 1
+            indicator:
+              bg_color: 0x38BDF8
+              radius: 2
+
+        - obj:
+            x: !lambda 'return hud_defaults::TL_BAR_L_X;'
+            y: !lambda 'return hud_defaults::TL_TOP_Y;'
+            width: !lambda 'return hud_defaults::TL_SUB_W;'
+            height: !lambda 'return hud_defaults::TL_LABEL_H;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 3
+            pad_all: 0
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "L"
+
+        - bar:
+            id: bar_engine_load
+            x: !lambda 'return hud_defaults::TL_BAR_L_X;'
+            y: !lambda 'return hud_defaults::TL_BAR_Y;'
+            width: !lambda 'return hud_defaults::TL_SUB_W;'
+            height: !lambda 'return hud_defaults::TL_BAR_H;'
+            min_value: 0
+            max_value: 100
+            value: 0
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 3
+            pad_all: 1
+            indicator:
+              bg_color: 0x3FB950
+              radius: 2
+
+        # ================= END SECOND COLUMN EMPTY SLOTS (y: 111..203): VERTICAL T & L =================
+
+        - obj:
+            id: pill_cruise
+            x: !lambda 'return hud_defaults::SECOND_COL_X;'
+            y: !lambda 'return hud_defaults::pill_row_y(4);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_cruise
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0D60"
+
+        - obj:
+            id: pill_ac_clutch
+            x: !lambda 'return hud_defaults::SECOND_COL_X;'
+            y: !lambda 'return hud_defaults::pill_row_y(5);'
+            width: !lambda 'return hud_defaults::PILL_SIZE;'
+            height: !lambda 'return hud_defaults::PILL_SIZE;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: !lambda 'return hud_defaults::PILL_RADIUS;'
+            pad_all: 0
+            widgets:
+              - label:
+                  id: lbl_ac_clutch
+                  align: CENTER
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F1936"
+
+        # ================= CENTER: RPM METER & SPEED/GEAR DIAL =================
         - meter:
             id: rpm_meter
-            x: 64
-            y: 22
-            width: 276
-            height: 276
+            x: !lambda 'return hud_defaults::METER_X;'
+            y: !lambda 'return hud_defaults::METER_Y;'
+            width: !lambda 'return hud_defaults::METER_SIZE;'
+            height: !lambda 'return hud_defaults::METER_SIZE;'
             bg_color: 0x161B22
             border_width: 2
             border_color: 0x8B949E
@@ -282,13 +323,13 @@ lvgl:
                       id: rpm_needle
                       width: 5
                       color: 0xF85149
-                      length: 108
+                      length: 103
                       value: 0
             widgets:
               - label:
                   align: BOTTOM_MID
-                  x: -14
-                  y: -10
+                  x: !lambda 'return hud_defaults::rpm_lbl_x();'
+                  y: !lambda 'return hud_defaults::rpm_lbl_y();'
                   width: 110
                   text_align: RIGHT
                   text_font: font_dot_rpm
@@ -297,8 +338,8 @@ lvgl:
               - label:
                   id: rpm_label
                   align: BOTTOM_MID
-                  x: -14
-                  y: -10
+                  x: !lambda 'return hud_defaults::rpm_lbl_x();'
+                  y: !lambda 'return hud_defaults::rpm_lbl_y();'
                   width: 110
                   text_align: RIGHT
                   text_font: font_dot_rpm
@@ -307,11 +348,11 @@ lvgl:
 
         - obj:
             id: center_speed_dial
-            x: 130
-            y: 88
-            width: 144
-            height: 144
-            radius: 72
+            x: !lambda 'return hud_defaults::speed_dial_x();'
+            y: !lambda 'return hud_defaults::speed_dial_y();'
+            width: !lambda 'return hud_defaults::speed_dial_size();'
+            height: !lambda 'return hud_defaults::speed_dial_size();'
+            radius: !lambda 'return hud_defaults::speed_dial_radius();'
             bg_color: 0x0D1117
             border_width: 2
             border_color: 0x8B949E
@@ -326,7 +367,7 @@ lvgl:
               - label:
                   align: CENTER
                   x: 0
-                  y: -50
+                  y: !lambda 'return hud_defaults::kmh_lbl_y();'
                   width: 100
                   text_align: CENTER
                   text_font: font_small
@@ -334,8 +375,8 @@ lvgl:
                   text: "km/h"
               - label:
                   align: CENTER
-                  x: -10
-                  y: -14
+                  x: !lambda 'return hud_defaults::speed_lbl_x();'
+                  y: !lambda 'return hud_defaults::speed_lbl_y();'
                   width: 124
                   text_align: RIGHT
                   text_font: font_lcd_speed
@@ -344,27 +385,27 @@ lvgl:
               - label:
                   id: speed_label
                   align: CENTER
-                  x: -10
-                  y: -14
+                  x: !lambda 'return hud_defaults::speed_lbl_x();'
+                  y: !lambda 'return hud_defaults::speed_lbl_y();'
                   width: 124
                   text_align: RIGHT
                   text_font: font_lcd_speed
                   text_color: 0xF0F6FC
                   text: "0"
 
-              # Gear icon (left, static 0x8B949E), centered gear digit (x: 0), and larger UP/DOWN arrows (right, x: 24)
+              # Gear icon (left), centered gear digit (x: 0), UP/DOWN arrows (right)
               - label:
                   id: lbl_shift_gear
                   align: CENTER
-                  x: -24
-                  y: 37
+                  x: !lambda 'return hud_defaults::gear_icon_x();'
+                  y: !lambda 'return hud_defaults::gear_icon_y();'
                   text_font: font_tile_icons
                   text_color: 0x8B949E
                   text: "\U000F0F40"
               - label:
                   align: CENTER
                   x: 0
-                  y: 38
+                  y: !lambda 'return hud_defaults::gear_lbl_y();'
                   width: 34
                   text_align: CENTER
                   text_font: font_lcd_gear
@@ -374,7 +415,7 @@ lvgl:
                   id: gear_label
                   align: CENTER
                   x: 0
-                  y: 38
+                  y: !lambda 'return hud_defaults::gear_lbl_y();'
                   width: 34
                   text_align: CENTER
                   text_font: font_lcd_gear
@@ -383,25 +424,25 @@ lvgl:
               - label:
                   id: lbl_shift_up
                   align: CENTER
-                  x: 24
-                  y: 27
+                  x: !lambda 'return hud_defaults::shift_arrow_x();'
+                  y: !lambda 'return hud_defaults::shift_up_y();'
                   text_font: font_tile_icons
                   text_color: 0x242C38
                   text: "\U000F09C7"
               - label:
                   id: lbl_shift_down
                   align: CENTER
-                  x: 24
-                  y: 47
+                  x: !lambda 'return hud_defaults::shift_arrow_x();'
+                  y: !lambda 'return hud_defaults::shift_down_y();'
                   text_font: font_tile_icons
                   text_color: 0x242C38
                   text: "\U000F09BF"
 
-        # ================= POPUP REAR PARK ASSIST RADAR (x: 62, y: 52, w: 280, h: 210) =================
+        # ================= POPUP REAR PARK ASSIST RADAR =================
         - obj:
             id: park_radar_overlay
-            x: 62
-            y: 52
+            x: !lambda 'return hud_defaults::radar_x();'
+            y: !lambda 'return hud_defaults::radar_y();'
             width: 280
             height: 210
             bg_color: 0x0D1117
@@ -479,11 +520,11 @@ lvgl:
               - label: {id: rad_ror_val, x: 198, y: 145, width: 56, text_align: CENTER, text_font: font_small, text_color: 0xF0F6FC, text: "---"}
               - label: {x: 198, y: 169, width: 56, text_align: CENTER, text_font: font_tiny, text_color: 0x8B949E, text: "ROR"}
 
-        # Polish B-33 Speed Limit Sign (50 / 90) centered at x: 128, y: 242
+        # Polish B-33 Speed Limit Sign (50 / 90)
         - obj:
             id: speed_limit_sign
-            x: 126
-            y: 241
+            x: !lambda 'return hud_defaults::speed_sign_x();'
+            y: !lambda 'return hud_defaults::speed_sign_y();'
             width: 32
             height: 32
             radius: 16
@@ -501,57 +542,17 @@ lvgl:
                   text_color: 0x0D1117
                   text: "50"
 
-        # Right upper (y: 8): Combined Open Doors (priority 1, default) & Unfastened Seatbelt (priority 2)
-        - obj:
-            id: pill_doors
-            x: 58
-            y: 8
-            width: 44
-            height: 40
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 8
-            pad_all: 0
-            widgets:
-              - label:
-                  id: lbl_doors
-                  align: CENTER
-                  text_font: font_car_icons
-                  text_color: 0x484F58
-                  text: "\U000F0B6B"
-
-        # Right lower (y: 266): Cruise Control / Speed Limiter status
-        - obj:
-            id: pill_cruise
-            x: 302
-            y: 8
-            width: 44
-            height: 40
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 8
-            pad_all: 0
-            widgets:
-              - label:
-                  id: lbl_cruise
-                  align: CENTER
-                  text_font: font_car_icons
-                  text_color: 0x484F58
-                  text: "\U000F0D60"
-
-        # ================= RIGHT COLUMN: TELEMETRY CARDS (x: 352) =================
+        # ================= RIGHT COLUMN: TELEMETRY CARDS (bound to default_settings.h) =================
         - obj:
             id: ext_temp_card
-            x: 352
+            x: !lambda 'return hud_defaults::CARD_X;'
             y: 8
-            width: 124
-            height: 70
+            width: !lambda 'return hud_defaults::CARD_WIDTH;'
+            height: !lambda 'return hud_defaults::CARD_HEIGHT;'
             bg_color: 0x161B22
             border_width: 2
             border_color: 0x8B949E
-            radius: 10
+            radius: !lambda 'return hud_defaults::CARD_RADIUS;'
             pad_all: 0
             widgets:
               - label:
@@ -564,7 +565,7 @@ lvgl:
               - label:
                   id: ext_icon_label
                   align: LEFT_MID
-                  x: 6
+                  x: 2
                   y: 2
                   text_font: font_tile_icons
                   text_color: 0x484F58
@@ -572,11 +573,19 @@ lvgl:
               - label:
                   id: ext_temp_label
                   align: CENTER
-                  x: 10
+                  x: -10
                   y: 3
                   text_font: font_card_val
                   text_color: 0xF0F6FC
-                  text: "-- °C"
+                  text: "--"
+              - label:
+                  id: ext_temp_unit_label
+                  align: RIGHT_MID
+                  x: -6
+                  y: 4
+                  text_font: font_small
+                  text_color: !lambda 'return lv_color_hex(hud_defaults::UNIT_TEXT_COLOR);'
+                  text: "°C"
               - label:
                   id: ice_warn_label
                   align: BOTTOM_MID
@@ -587,14 +596,14 @@ lvgl:
 
         - obj:
             id: coolant_temp_card
-            x: 352
+            x: !lambda 'return hud_defaults::CARD_X;'
             y: 84
-            width: 124
-            height: 70
+            width: !lambda 'return hud_defaults::CARD_WIDTH;'
+            height: !lambda 'return hud_defaults::CARD_HEIGHT;'
             bg_color: 0x161B22
             border_width: 2
             border_color: 0x8B949E
-            radius: 10
+            radius: !lambda 'return hud_defaults::CARD_RADIUS;'
             pad_all: 0
             widgets:
               - label:
@@ -607,7 +616,7 @@ lvgl:
               - label:
                   id: coolant_icon_label
                   align: LEFT_MID
-                  x: 6
+                  x: 2
                   y: 2
                   text_font: font_tile_icons
                   text_color: 0x484F58
@@ -615,11 +624,19 @@ lvgl:
               - label:
                   id: coolant_temp_label
                   align: CENTER
-                  x: 10
+                  x: -10
                   y: 3
                   text_font: font_card_val
                   text_color: 0xF0F6FC
-                  text: "-- °C"
+                  text: "--"
+              - label:
+                  id: coolant_temp_unit_label
+                  align: RIGHT_MID
+                  x: -6
+                  y: 4
+                  text_font: font_small
+                  text_color: !lambda 'return lv_color_hex(hud_defaults::UNIT_TEXT_COLOR);'
+                  text: "°C"
               - label:
                   id: coolant_warn_label
                   align: BOTTOM_MID
@@ -630,14 +647,14 @@ lvgl:
 
         - obj:
             id: batt_card
-            x: 352
+            x: !lambda 'return hud_defaults::CARD_X;'
             y: 160
-            width: 124
-            height: 70
+            width: !lambda 'return hud_defaults::CARD_WIDTH;'
+            height: !lambda 'return hud_defaults::CARD_HEIGHT;'
             bg_color: 0x161B22
             border_width: 2
             border_color: 0x8B949E
-            radius: 10
+            radius: !lambda 'return hud_defaults::CARD_RADIUS;'
             pad_all: 0
             widgets:
               - label:
@@ -650,7 +667,7 @@ lvgl:
               - label:
                   id: batt_icon_label
                   align: LEFT_MID
-                  x: 6
+                  x: 2
                   y: 2
                   text_font: font_tile_icons
                   text_color: 0x484F58
@@ -658,11 +675,19 @@ lvgl:
               - label:
                   id: batt_label
                   align: CENTER
-                  x: 10
+                  x: -14
                   y: 3
                   text_font: font_card_val
                   text_color: 0xF0F6FC
-                  text: "--.- V"
+                  text: "--.-"
+              - label:
+                  id: batt_unit_label
+                  align: RIGHT_MID
+                  x: -6
+                  y: 4
+                  text_font: font_small
+                  text_color: !lambda 'return lv_color_hex(hud_defaults::UNIT_TEXT_COLOR);'
+                  text: "V"
               - label:
                   id: batt_warn_label
                   align: BOTTOM_MID
@@ -673,14 +698,14 @@ lvgl:
 
         - obj:
             id: fuel_card
-            x: 352
+            x: !lambda 'return hud_defaults::CARD_X;'
             y: 236
-            width: 124
-            height: 70
+            width: !lambda 'return hud_defaults::CARD_WIDTH;'
+            height: !lambda 'return hud_defaults::CARD_HEIGHT;'
             bg_color: 0x161B22
             border_width: 2
             border_color: 0x8B949E
-            radius: 10
+            radius: !lambda 'return hud_defaults::CARD_RADIUS;'
             pad_all: 0
             on_click:
               - lambda: |-
@@ -696,7 +721,7 @@ lvgl:
               - label:
                   id: fuel_icon_label
                   align: LEFT_MID
-                  x: 6
+                  x: 2
                   y: 2
                   text_font: font_tile_icons
                   text_color: 0x484F58
@@ -704,11 +729,19 @@ lvgl:
               - label:
                   id: fuel_label
                   align: CENTER
-                  x: 10
+                  x: -14
                   y: 3
                   text_font: font_card_val
                   text_color: 0xF0F6FC
-                  text: "-- L"
+                  text: "--"
+              - label:
+                  id: fuel_unit_label
+                  align: RIGHT_MID
+                  x: -5
+                  y: 4
+                  text_font: font_small
+                  text_color: !lambda 'return lv_color_hex(hud_defaults::UNIT_TEXT_COLOR);'
+                  text: "L"
               - label:
                   id: fuel_warn_label
                   align: BOTTOM_MID

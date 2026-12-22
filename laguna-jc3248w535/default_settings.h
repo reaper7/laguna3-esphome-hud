@@ -1,10 +1,95 @@
 #pragma once
+#include <cstdint>
+#include <cstdio>
 
 namespace hud_defaults {
 
   // Backlight brightness defaults (0.0f .. 1.0f)
-  constexpr float BRIGHT_DAY       = 0.85f; // 85% daytime brightness
-  constexpr float BRIGHT_NIGHT_MAX = 0.48f; // 48% night max brightness (rheostat at 100%)
-  constexpr float BRIGHT_NIGHT_MIN = 0.32f; // 32% night min brightness (rheostat <= 50%)
+  constexpr float BRIGHT_DAY       = 0.85f;
+  constexpr float BRIGHT_NIGHT_MAX = 0.48f;
+  constexpr float BRIGHT_NIGHT_MIN = 0.06f;
+
+  // Main UI widget-class defaults (px)
+  constexpr int LEFT_MARGIN      = 4;
+  constexpr int PILL_COL_GAP     = 8;     // Horizontal gap between icon columns (was 12)
+  constexpr int SECOND_COL_X     = LEFT_MARGIN + 40 + PILL_COL_GAP; // 52
+  constexpr int PILL_SIZE        = 40;
+  constexpr int PILL_RADIUS      = 4;
+  constexpr int PILL_TOP_Y       = 8;
+
+  constexpr int pill_row_y(int index) {
+    switch (index) {
+      case 0:  return 8;    // 8..48   (gap after: 11)
+      case 1:  return 59;   // 59..99  (gap after: 12)
+      case 2:  return 111;  // 111..151 (gap after: 12)
+      case 3:  return 163;  // 163..203 (gap after: 12)
+      case 4:  return 215;  // 215..255 (gap after: 11)
+      case 5:  return 266;  // 266..306
+      default: return 8;
+    }
+  }
+
+  // Vertical T / L gauges inside 2nd icon column (combined width = PILL_SIZE = 40px)
+  constexpr int TL_TOP_Y         = 111;   // Start of empty slot 2
+  constexpr int TL_BOTTOM_Y      = 203;   // End of empty slot 3 (92px total height)
+  constexpr int TL_LABEL_H       = 13;
+  constexpr int TL_GAP_Y         = 2;
+  constexpr int TL_BAR_Y         = TL_TOP_Y + TL_LABEL_H + TL_GAP_Y; // 126
+  constexpr int TL_BAR_H         = TL_BOTTOM_Y - TL_BAR_Y;          // 77
+  constexpr int TL_SUB_W         = 18;    // 18 + 4 + 18 = 40px
+  constexpr int TL_SUB_GAP_X     = 4;
+  constexpr int TL_BAR_T_X       = SECOND_COL_X;                      // 52
+  constexpr int TL_BAR_L_X       = SECOND_COL_X + TL_SUB_W + TL_SUB_GAP_X; // 74
+
+  // Right telemetry column defaults (px) / (colors)
+  constexpr int CARD_X           = 364;
+  constexpr int CARD_WIDTH       = 112;
+  constexpr int CARD_HEIGHT      = 70;
+  constexpr int CARD_RADIUS      = 10;
+  constexpr uint32_t UNIT_TEXT_COLOR = 0x8B949E; // Matches "km/h" label in meter
+
+  // Center RPM meter master geometry (px)
+  constexpr int METER_BASE_SIZE  = 276;
+  constexpr int METER_X          = 97;    // Shifted right by 1px (was 96)
+  constexpr int METER_Y          = 29;    // Keeps vertical center at y: 160 (or 22 for base)
+  constexpr int METER_SIZE       = 262;   // Fits cleanly between x: 94 and x: 364 (or 276 for base)
+
+  constexpr int SPEED_DIAL_BASE  = 144;
+  constexpr int RADAR_WIDTH      = 280;
+  constexpr int RADAR_HEIGHT     = 210;
+  constexpr int SIGN_SIZE        = 32;
+
+  // Derived center & container coordinates
+  constexpr int meter_center_x()    { return METER_X + METER_SIZE / 2; }
+  constexpr int meter_center_y()    { return METER_Y + METER_SIZE / 2; }
+
+  constexpr int speed_dial_size()   { return (SPEED_DIAL_BASE * METER_SIZE + METER_BASE_SIZE / 2) / METER_BASE_SIZE; }
+  constexpr int speed_dial_radius() { return speed_dial_size() / 2; }
+  constexpr int speed_dial_x()      { return meter_center_x() - speed_dial_size() / 2; }
+  constexpr int speed_dial_y()      { return meter_center_y() - speed_dial_size() / 2; }
+
+  constexpr int radar_x()           { return meter_center_x() - RADAR_WIDTH / 2; }
+  constexpr int radar_y()           { return meter_center_y() - RADAR_HEIGHT / 2 - 3; }
+
+  constexpr int rpm_needle_length() { return (108 * METER_SIZE + METER_BASE_SIZE / 2) / METER_BASE_SIZE; }
+
+  // Speed limit sign (B-33) relative to meter center (base: dx = -60, dy = +97)
+  constexpr int speed_sign_x()      { return meter_center_x() + (-60 * METER_SIZE) / METER_BASE_SIZE - SIGN_SIZE / 2; }
+  constexpr int speed_sign_y()      { return meter_center_y() + ( 97 * METER_SIZE) / METER_BASE_SIZE - SIGN_SIZE / 2; }
+
+  // Inner offsets inside rpm_meter (BOTTOM_MID, base: METER_BASE_SIZE = 276)
+  constexpr int rpm_lbl_x()         { return (-14 * METER_SIZE) / METER_BASE_SIZE; }
+  constexpr int rpm_lbl_y()         { return (-10 * METER_SIZE) / METER_BASE_SIZE; }
+
+  // Inner offsets inside center_speed_dial (CENTER, base: SPEED_DIAL_BASE = 144)
+  constexpr int kmh_lbl_y()         { return (-50 * speed_dial_size()) / SPEED_DIAL_BASE; }
+  constexpr int speed_lbl_x()       { return (-10 * speed_dial_size()) / SPEED_DIAL_BASE; }
+  constexpr int speed_lbl_y()       { return (-14 * speed_dial_size()) / SPEED_DIAL_BASE; }
+  constexpr int gear_icon_x()       { return (-24 * speed_dial_size()) / SPEED_DIAL_BASE; }
+  constexpr int gear_icon_y()       { return ( 37 * speed_dial_size()) / SPEED_DIAL_BASE; }
+  constexpr int gear_lbl_y()        { return ( 38 * speed_dial_size()) / SPEED_DIAL_BASE; }
+  constexpr int shift_arrow_x()     { return ( 24 * speed_dial_size()) / SPEED_DIAL_BASE; }
+  constexpr int shift_up_y()        { return ( 27 * speed_dial_size()) / SPEED_DIAL_BASE; }
+  constexpr int shift_down_y()      { return ( 47 * speed_dial_size()) / SPEED_DIAL_BASE; }
 
 } // namespace hud_defaults

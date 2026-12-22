@@ -1,5 +1,5 @@
 globals:
-  # 0 = main_page, 1 = dynamics_page, 2 = engine_page, 3 = body_page, 99 = sniffer_page (non-swipe)
+  # 0 = main_page, 1 = dynamics_page, 2 = engine_page, 3 = body_page, 98 = dev_page, 99 = sniffer_page (non-swipe)
   - id: active_page
     type: uint8_t
     restore_value: no
@@ -10,12 +10,12 @@ globals:
     initial_value: '0'
 
 script:
-  # Updates bottom page indicator pills (hidden when in sniffer_page = 99)
+  # Updates bottom page indicator pills (hidden when in dev = 98 or sniffer_page = 99)
   - id: update_nav_dots
     then:
       - if:
           condition:
-            lambda: 'return id(active_page) == 99;'
+            lambda: 'return id(active_page) > 3;'
           then:
             - lvgl.widget.hide: nav_dots_bar
           else:
@@ -96,11 +96,19 @@ script:
                 else:
                   - lvgl.page.show: {id: body_page, animation: MOVE_RIGHT, time: 200ms}
 
+  # Navigate to non-swipe dev screen (hides bottom indicator bar)
+  - id: nav_go_to_dev
+    then:
+      - lambda: |-
+          id(active_page) = 98;
+      - script.execute: update_nav_dots
+      - lvgl.page.show: dev_page
+
   # Swipe Left -> Next page in carousel (0 -> 1 -> 2 -> 3 -> 0)
   - id: nav_next_page
     then:
       - lambda: |-
-          if (id(active_page) == 99) return;
+          if (id(active_page) > 3) return;
           uint32_t now = millis();
           if (now - id(last_nav_ms) < 500) return;
           id(last_nav_ms) = now;
@@ -113,7 +121,7 @@ script:
   - id: nav_prev_page
     then:
       - lambda: |-
-          if (id(active_page) == 99) return;
+          if (id(active_page) > 3) return;
           uint32_t now = millis();
           if (now - id(last_nav_ms) < 500) return;
           id(last_nav_ms) = now;
@@ -125,10 +133,10 @@ script:
 lvgl:
   top_layer:
     widgets:
-      # 4-page bottom indicator bar (y: 315)
+      # 4-page bottom indicator bar (centered under fuel_card: 364..476, y: 315)
       - obj:
           id: nav_dots_bar
-          x: 194
+          x: 374
           y: 315
           width: 92
           height: 4

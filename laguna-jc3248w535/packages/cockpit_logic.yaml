@@ -228,7 +228,7 @@ interval:
                   lv_obj_set_style_text_color(id(lbl_shift_down), lv_color_hex((fs == 2) ? 0xF59E0B : 0x242C38), 0);
                 }
 
-  # Rear Park Assist UPA poller & UI renderer (active ONLY after Reverse held >= 600ms)
+  # Rear Park Assist UPA poller & UI renderer (active ONLY after Reverse held ~1000ms)
   - interval: 200ms
     then:
       - lambda: |-
@@ -239,8 +239,8 @@ interval:
           static int hold_rol = 255, hold_ril = 255, hold_rir = 255, hold_ror = 255, hold_min = 255;
 
           if (id(gear_reverse)) {
-            if (rev_ticks < 3) rev_ticks++;
-            id(upa_rev_confirmed) = (rev_ticks >= 3);
+            if (rev_ticks < 5) rev_ticks++;
+            id(upa_rev_confirmed) = (rev_ticks >= 5);
           } else {
             rev_ticks = 0;
             poll_div = 0;
@@ -251,12 +251,16 @@ interval:
             id(upa_rir_cm) = 255; id(upa_ror_cm) = 255;
             id(upa_min_cm) = 255;
             hold_rol = hold_ril = hold_rir = hold_ror = hold_min = 255;
+            if (id(active_page) == 0) {
+              lv_obj_set_hidden(id(park_radar_overlay), true);
+            }
+            return;
           }
 
           uint32_t now_ms = millis();
           bool on_radar_pg = (id(active_page) == 0 || id(active_page) == 3);
 
-          // Odpytuj UPA co ~400 ms podczas potwierdzonego wstecznego (niezależnie od chwilowego braku RX)
+          // Odpytuj UPA co ~400 ms podczas potwierdzonego wstecznego
           if (id(upa_rev_confirmed) && on_radar_pg) {
             poll_div++;
             if (poll_div >= 2) {
@@ -265,7 +269,7 @@ interval:
             }
           }
 
-          // Zastosuj każdą nową ramkę 0x76E (nawet jeśli przyszła z opóźnieniem > 600 ms)
+          // Zastosuj każdą nową ramkę 0x76E
           if (id(upa_rev_confirmed) && id(upa_last_rx_ms) > 0 && id(upa_last_rx_ms) != last_applied_rx_ms) {
             last_applied_rx_ms = id(upa_last_rx_ms);
             hold_rol = (id(upa_rol_cm) <= can_dbc::UPA_MAX_OUTER_CM) ? id(upa_rol_cm) : 255;
@@ -276,7 +280,6 @@ interval:
             last_valid_upa_ms = now_ms;
           }
 
-          // Krótszy hold (1400 ms) pod jazdę: świeższa reakcja przy cofaniu, mniejsze miganie przy gubieniu ramek
           bool hold_active = id(upa_rev_confirmed) && (last_valid_upa_ms > 0) && ((now_ms - last_valid_upa_ms) <= 1400);
           int d_rol = hold_active ? hold_rol : 255;
           int d_ril = hold_active ? hold_ril : 255;
@@ -293,7 +296,7 @@ interval:
           };
 
           if (id(active_page) == 0) {
-            if (!id(upa_rev_confirmed) || !hold_active || !has_obstacle) {
+            if (!id(upa_rev_confirmed) || !lv_obj_is_hidden(id(dtc_msgbox_overlay))) {
               lv_obj_set_hidden(id(park_radar_overlay), true);
               return;
             }
@@ -305,27 +308,35 @@ interval:
               if (vals[k] < closest) closest = vals[k];
             }
 
-            char dist_str[16];
-            snprintf(dist_str, sizeof(dist_str), "%d cm", closest);
-            uint32_t main_col = zone_color(closest);
-            lv_label_set_text(id(radar_min_lbl), dist_str);
+            uint32_t main_col = has_obstacle ? zone_color(closest) : 0x38BDF8;
+            if (has_obstacle) {
+              char dist_str[16];
+              snprintf(dist_str, sizeof(dist_str), "%d cm", closest);
+              lv_label_set_text(id(radar_min_lbl), dist_str);
+            } else {
+              lv_label_set_text(id(radar_min_lbl), "--- cm");
+            }
             lv_obj_set_style_text_color(id(radar_min_lbl), lv_color_hex(main_col), 0);
             lv_obj_set_style_border_color(id(park_radar_overlay), lv_color_hex(main_col), 0);
 
             auto draw_col = [&](int dist, lv_obj_t* s1, lv_obj_t* s2, lv_obj_t* s3, lv_obj_t* s4, lv_obj_t* txt) {
-              int lit = (dist >= 254 || dist < 0) ? 0 : (dist <= can_dbc::UPA_WARN_RED_CM ? 1 : (dist <= can_dbc::UPA_WARN_AMBER_CM ? 2 : (dist <= 115 ? 3 : 4)));
-              uint32_t c = zone_color(dist);
+              bool valid = (dist < 254 && dist >= 0);
+              int lit = !valid ? 0 : (dist <= can_dbc::UPA_WARN_RED_CM ? 1 : (dist <= can_dbc::UPA_WARN_AMBER_CM ? 2 : (dist <= 115 ? 3 : 4)));
+              uint32_t c = valid ? zone_color(dist) : 0x161B22;
               lv_obj_t* segs[4] = {s1, s2, s3, s4};
               for (int j = 0; j < 4; j++) {
-                bool act = (lit > 0) && (j < lit);
-                lv_obj_set_style_bg_color(segs[j], lv_color_hex(act ? c : 0x161B22), 0);
-                lv_obj_set_style_border_color(segs[j], lv_color_hex(act ? c : 0x30363D), 0);
+                bool act = valid && (j < lit);
+                lv_obj_set_hidden(segs[j], !valid);
+                if (valid) {
+                  lv_obj_set_style_bg_color(segs[j], lv_color_hex(act ? c : 0x161B22), 0);
+                  lv_obj_set_style_border_color(segs[j], lv_color_hex(act ? c : 0x30363D), 0);
+                }
               }
               char num[12];
-              if (dist >= 254 || dist < 0) snprintf(num, sizeof(num), "---");
+              if (!valid) snprintf(num, sizeof(num), "---");
               else snprintf(num, sizeof(num), "%d", dist);
               lv_label_set_text(txt, num);
-              lv_obj_set_style_text_color(txt, lv_color_hex(lit > 0 ? c : 0x8B949E), 0);
+              lv_obj_set_style_text_color(txt, lv_color_hex(valid ? c : 0x8B949E), 0);
             };
             draw_col(d_rol, id(rad_rol_1), id(rad_rol_2), id(rad_rol_3), id(rad_rol_4), id(rad_rol_val));
             draw_col(d_ril, id(rad_ril_1), id(rad_ril_2), id(rad_ril_3), id(rad_ril_4), id(rad_ril_val));
@@ -395,7 +406,10 @@ interval:
                 int cur_night_ui = id(is_night_mode) ? 1 : 0;
                 if (cur_night_ui != last_night_mode_ui || force_redraw) {
                   last_night_mode_ui = cur_night_ui;
-                  lv_label_set_text(id(lbl_light_mode), (cur_night_ui == 1) ? "\U000F0594" : "\U000F05A8");
+                  bool is_night = (cur_night_ui == 1);
+                  lv_label_set_text(id(lbl_light_mode), is_night ? "\U000F0594" : "\U000F05A8");
+                  lv_obj_set_style_text_color(id(lbl_light_mode), lv_color_hex(is_night ? 0x9AA5B1 : 0xB5A66B), 0);
+                  lv_obj_set_style_border_color(id(pill_light_mode), lv_color_hex(is_night ? 0x6E7681 : 0x8A7F58), 0);
                 }
 
                 static int last_ext = -999;
@@ -404,14 +418,21 @@ interval:
                   last_ext = te;
                   if (te > -50) {
                     char buf[16];
-                    snprintf(buf, sizeof(buf), "%d °C", te);
+                    snprintf(buf, sizeof(buf), "%d", te);
                     lv_label_set_text(id(ext_temp_label), buf);
+                    lv_label_set_text(id(ext_temp_unit_label), "\xC2\xB0" "C");
                     bool ice = (te <= 3);
                     lv_obj_set_style_bg_color(id(ext_temp_card), lv_color_hex(ice ? 0x0C2D48 : 0x161B22), 0);
                     lv_obj_set_style_border_color(id(ext_temp_card), lv_color_hex(ice ? 0x38BDF8 : 0x8B949E), 0);
                     lv_obj_set_style_text_color(id(ext_temp_label), lv_color_hex(ice ? 0x38BDF8 : 0xF0F6FC), 0);
+                    lv_obj_set_style_text_color(id(ext_temp_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
                     lv_obj_set_style_text_color(id(ext_icon_label), lv_color_hex(ice ? 0x38BDF8 : 0x484F58), 0);
                     lv_label_set_text(id(ice_warn_label), ice ? "ICE RISK" : "");
+                  } else {
+                    lv_label_set_text(id(ext_temp_label), "--");
+                    lv_label_set_text(id(ext_temp_unit_label), "\xC2\xB0" "C");
+                    lv_obj_set_style_text_color(id(ext_temp_label), lv_color_hex(0x8B949E), 0);
+                    lv_obj_set_style_text_color(id(ext_temp_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
                   }
                 }
 
@@ -421,8 +442,9 @@ interval:
                   last_cool = tc;
                   if (tc > -50) {
                     char buf[16];
-                    snprintf(buf, sizeof(buf), "%d °C", tc);
+                    snprintf(buf, sizeof(buf), "%d", tc);
                     lv_label_set_text(id(coolant_temp_label), buf);
+                    lv_label_set_text(id(coolant_temp_unit_label), "\xC2\xB0" "C");
                     bool hot = (tc >= 105);
                     bool cold = (tc < 50);
                     uint32_t brd_col = hot ? 0xF85149 : (cold ? 0x38BDF8 : 0x8B949E);
@@ -430,8 +452,14 @@ interval:
                     lv_obj_set_style_bg_color(id(coolant_temp_card), lv_color_hex(hot ? 0x3B0D11 : 0x161B22), 0);
                     lv_obj_set_style_border_color(id(coolant_temp_card), lv_color_hex(brd_col), 0);
                     lv_obj_set_style_text_color(id(coolant_temp_label), lv_color_hex((hot || cold) ? brd_col : 0xF0F6FC), 0);
+                    lv_obj_set_style_text_color(id(coolant_temp_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
                     lv_obj_set_style_text_color(id(coolant_icon_label), lv_color_hex(ico_col), 0);
                     lv_label_set_text(id(coolant_warn_label), hot ? "OVERHEAT" : (cold ? "COLD" : ""));
+                  } else {
+                    lv_label_set_text(id(coolant_temp_label), "--");
+                    lv_label_set_text(id(coolant_temp_unit_label), "\xC2\xB0" "C");
+                    lv_obj_set_style_text_color(id(coolant_temp_label), lv_color_hex(0x8B949E), 0);
+                    lv_obj_set_style_text_color(id(coolant_temp_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
                   }
                 }
 
@@ -496,26 +524,31 @@ interval:
                   last_fuel_sig = fuel_sig;
                   char val_buf[16];
                   const char* title_txt = "FUEL";
+                  const char* unit_txt = "L";
                   const char* sub_txt = "";
 
                   if (mode == 0) {
                     title_txt = "FUEL";
-                    if (id(fuel_liters) >= 0.0f) snprintf(val_buf, sizeof(val_buf), "%.0f L", id(fuel_liters));
-                    else snprintf(val_buf, sizeof(val_buf), "-- L");
+                    unit_txt = "L";
+                    if (id(fuel_liters) >= 0.0f) snprintf(val_buf, sizeof(val_buf), "%.0f", id(fuel_liters));
+                    else snprintf(val_buf, sizeof(val_buf), "--");
                     sub_txt = low_f ? "LOW FUEL" : "TANK";
                   } else if (mode == 1) {
                     title_txt = "INST";
+                    unit_txt = "L/100";
                     if (spd_now < 5) snprintf(val_buf, sizeof(val_buf), "--.-");
                     else if (fuel_cut) snprintf(val_buf, sizeof(val_buf), "00.0");
                     else snprintf(val_buf, sizeof(val_buf), "%.1f", smooth_inst_l100);
                     sub_txt = low_f ? "LOW FUEL" : "L/100km";
                   } else if (mode == 2) {
                     title_txt = "AVG";
+                    unit_txt = "L/100";
                     if (id(fuel_avg_l100) >= 0.0f) snprintf(val_buf, sizeof(val_buf), "%.1f", id(fuel_avg_l100));
                     else snprintf(val_buf, sizeof(val_buf), "--.-");
                     sub_txt = low_f ? "LOW FUEL" : "L/100km";
                   } else {
                     title_txt = "RANGE";
+                    unit_txt = "km";
                     if (id(fuel_range_km) >= 0) snprintf(val_buf, sizeof(val_buf), "%d", id(fuel_range_km));
                     else snprintf(val_buf, sizeof(val_buf), "---");
                     sub_txt = low_f ? "LOW FUEL" : "km";
@@ -523,11 +556,13 @@ interval:
 
                   lv_label_set_text(id(fuel_title), title_txt);
                   lv_label_set_text(id(fuel_label), val_buf);
+                  lv_label_set_text(id(fuel_unit_label), unit_txt);
                   lv_label_set_text(id(fuel_warn_label), sub_txt);
 
                   lv_obj_set_style_bg_color(id(fuel_card), lv_color_hex(low_f ? 0x2E1F05 : 0x161B22), 0);
                   lv_obj_set_style_border_color(id(fuel_card), lv_color_hex(low_f ? 0xF59E0B : 0x8B949E), 0);
                   lv_obj_set_style_text_color(id(fuel_label), lv_color_hex(low_f ? 0xF59E0B : 0xF0F6FC), 0);
+                  lv_obj_set_style_text_color(id(fuel_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
                   lv_obj_set_style_text_color(id(fuel_icon_label), lv_color_hex(low_f ? 0xF59E0B : 0x484F58), 0);
                   lv_obj_set_style_text_color(id(fuel_warn_label), lv_color_hex(low_f ? 0xF59E0B : 0x8B949E), 0);
                 }
@@ -570,8 +605,9 @@ interval:
                   last_batt_dv = dv;
                   last_cold_eng = cold_state;
                   char buf[16];
-                  snprintf(buf, sizeof(buf), "%.1f V", id(battery_volt));
+                  snprintf(buf, sizeof(buf), "%.1f", id(battery_volt));
                   lv_label_set_text(id(batt_label), buf);
+                  lv_label_set_text(id(batt_unit_label), "V");
                   float max_v = cold_engine ? 15.4f : 15.0f;
                   bool low_v = (id(battery_volt) < 11.8f);
                   bool high_v = (id(battery_volt) > max_v);
@@ -579,6 +615,7 @@ interval:
                   lv_obj_set_style_bg_color(id(batt_card), lv_color_hex(alert ? 0x3B0D11 : 0x161B22), 0);
                   lv_obj_set_style_border_color(id(batt_card), lv_color_hex(alert ? 0xF85149 : 0x8B949E), 0);
                   lv_obj_set_style_text_color(id(batt_label), lv_color_hex(alert ? 0xF85149 : 0x3FB950), 0);
+                  lv_obj_set_style_text_color(id(batt_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
                   lv_obj_set_style_text_color(id(batt_icon_label), lv_color_hex(alert ? 0xF85149 : 0x484F58), 0);
                   lv_label_set_text(id(batt_warn_label), low_v ? "LOW BATT" : (high_v ? "OVERCHARGE" : ""));
                 }
@@ -807,7 +844,8 @@ canbus:
               id(last_can_rx) = millis();
               id(is_night_mode) = can_dbc::decode_night_mode(x);
               float raw_scale = can_dbc::decode_rheostat_percent(x) / 100.0f;
-              id(rheostat_scale) = (raw_scale <= 0.50f) ? 0.0f : ((raw_scale - 0.50f) * 2.0f);
+              float linear_scale = (raw_scale <= 0.50f) ? 0.0f : ((raw_scale - 0.50f) * 2.0f);
+              id(rheostat_scale) = linear_scale * linear_scale;
 
               float night_span = hud_defaults::BRIGHT_NIGHT_MAX - hud_defaults::BRIGHT_NIGHT_MIN;
               float target_b = id(is_night_mode)
