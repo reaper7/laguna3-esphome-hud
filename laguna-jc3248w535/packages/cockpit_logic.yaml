@@ -112,23 +112,6 @@ interval:
                   lv_obj_set_style_arc_color(id(arc_engine_load), lv_color_hex(col), LV_PART_INDICATOR);
                 }
 
-                //int ped = id(pedal_req_pct);
-                //if (ped != last_pedal) {
-                //  last_pedal = ped;
-                //  lv_bar_set_value(id(bar_pedal_req), ped, LV_ANIM_OFF);
-                //}
-                //int ld = id(engine_load_pct);
-                //if (ld != last_load) {
-                //  last_load = ld;
-                //  lv_bar_set_value(id(bar_engine_load), ld, LV_ANIM_OFF);
-                //}
-                //int lzone = (ld >= 90) ? 2 : (ld >= 75 ? 1 : 0);
-                //if (lzone != last_load_zone) {
-                //  last_load_zone = lzone;
-                //  uint32_t col = (lzone == 2) ? 0xF85149 : ((lzone == 1) ? 0xF59E0B : 0x3FB950);
-                //  lv_obj_set_style_bg_color(id(bar_engine_load), lv_color_hex(col), LV_PART_INDICATOR);
-                //}
-
                 static int last_gear = -99;
                 int g = (int)id(sensor_current_gear).state;
                 if (g != last_gear) {
