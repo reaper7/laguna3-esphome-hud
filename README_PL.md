@@ -34,11 +34,9 @@ Dedykowany, wysokokontrastowy cyfrowy kokpit samochodowy oraz konsola diagnostyc
 
 ```text
 +--------------------------+       +-------------------------+       +-----------------------+
-
 |   Guition JC3248W535C    |       |  3.3V CAN Transceiver   |       |  Laguna III OBD2 Port |
 |        (ESP32-S3)        |       | (SN65HVD230 / TJA1051)  |       |   (500 kbps CAN-HS)   |
 +--------------------------+       +-------------------------+       +-----------------------+
-
 |                          |       |                         |       |                       |
 |  3.3V  ------------------+------>| VCC (3.3V)              |       |                       |
 |  GND   ------------------+------>| GND                     |<----->| Pin 4 / 5  (GND)      |
@@ -80,8 +78,8 @@ Dedykowany, wysokokontrastowy cyfrowy kokpit samochodowy oraz konsola diagnostyc
 ## Przegląd ekranów
 
 ### 1. Kokpit główny (`main_page`)
-![Main Cockpit](doc/cockpit.jpg)
-![Nakładka radaru cofania](doc/park_radar.jpg)
+
+![Main Cockpit](doc/cockpit.jpg) ![Nakładka radaru cofania](doc/park_radar.jpg)
 
 Podstawowy ekran jazdy zaprojektowany w wysokokontrastowym ciemnym motywie z adaptacyjną jasnością dzień/noc (`0x5EE`).
 
@@ -89,7 +87,7 @@ Podstawowy ekran jazdy zaprojektowany w wysokokontrastowym ciemnym motywie z ada
 | :--- | :--- | :--- | :--- |
 | **Obrotomierz analogowo-cyfrowy** | `0x186` | `0 – 7000 RPM` (czerwone pole `≥ 6000`) | Wskazówka analogowa + centralny 7-segmentowy prędkościomierz (`0 – 300 km/h` z `0x354`) + podpowiedź zmiany biegu FreeShift (`0x66A`). |
 | **Wskaźnik biegu** | `0x186`, `0x354`, `0x212`, `0x35C` | `R`, `N`, `1 – 6` | Obliczany w czasie rzeczywistym ze stosunku obrotów do prędkości dla 6-biegowej skrzyni TL4 oraz sprzętowych czujników luzu i wstecznego. |
-| **Paski gazu i obciążenia silnika** | `0x186` | `0 – 100%` | Pionowe paski (`T` = wciśnięcie pedału przyspieszenia, `L` = efektywny moment obrotowy w % względem maksimum 195 Nm). |
+| **Łuki gazu i obciążenia silnika** | `0x186` | `0 – 100%` | Zewnętrzne łuki LVGL o grubości `8 px` okalające `rpm_meter` (symetryczne kąty `139–221°` i `319–41°`; `T` = wciśnięcie pedału przyspieszenia, `L` = efektywny moment obrotowy w % względem maksimum 195 Nm). |
 | **Ikony oświetlenia zewnętrznego** | `0x5DE` | Wył. / Pozycyjne / Mijania / Drogowe / Przeciwmgielne P+T | Dopasowane do reflektorów **halogenowych H7** (ikona mijania przełącza się na bursztynową ikonę pozycyjnych przy włączonych długich). Obramowanie świateł mijania **pulsuje na zielono co 1 s** podczas jazdy (`speed > 0`) bez włączonych świateł mijania lub drogowych. |
 | **Kontrolki stanu** | `0x5DE`, `0x66A`, `0x35C`, `0x66F`, `0x212`, `0x653` | Aktywny / Nieaktywny / Ostrzeżenie | Otwarte drzwi/klapa, stan tempomatu / ogranicznika prędkości, hamulec nożny, elektryczny hamulec postojowy (APB), sprzęgło sprężarki klimatyzacji oraz niezapięte pasy. |
 | **Kafelek temperatury zewnętrznej** | `0x534` | `-40 °C do +85 °C` | Podświetla się na niebiesko (`ICE RISK`) przy temperaturze `≤ 3 °C`. |
@@ -102,6 +100,7 @@ Podstawowy ekran jazdy zaprojektowany w wysokokontrastowym ciemnym motywie z ada
 ---
 
 ### 2. Dynamika jazdy (`dynamics_page`)
+
 ![Vehicle Dynamics](doc/dynamics.jpg)
 
 Telemetria podwozia w czasie rzeczywistym, prędkości poszczególnych kół, położenie pedałów oraz sygnalizacja interwencji systemów kontroli trakcji.
@@ -117,6 +116,7 @@ Telemetria podwozia w czasie rzeczywistym, prędkości poszczególnych kół, po
 ---
 
 ### 3. Silnik i diagnostyka OBD2 (`engine_page`)
+
 ![Engine and OBD2](doc/engine.jpg)
 
 Ekran diagnostyczny łączący pasywną telemetrię momentu obrotowego i alternatora z odpytywaniem OBD2 Mode `0x01` na postoju (`0x7DF` → `0x7E8`, 7 zweryfikowanych PID-ów dla M4R).
@@ -125,7 +125,7 @@ Ekran diagnostyczny łączący pasywną telemetrię momentu obrotowego i alterna
 | :--- | :--- | :--- | :--- |
 | **Wykres wyprzedzenia zapłonu** | OBD2 `01 0E` | `0° do +22°` (skala `-10°..+50°`) | Wykres przebiegu z subtelnym zacieniowaniem stref poza normą (`< 0°` oraz `> +25°`). |
 | **Wykres sondy lambda B1S1** | OBD2 `01 14` | Oscylacja `0.10 V – 0.85 V` | Napięcie wąskopasmowej sondy przed katalizatorem (`0.00 – 1.00 V`) z linią odniesienia `0.45 V`. |
-| **Korekty paliwowe (`STFT` / `LTFT`)** | OBD2 `01 06`, `01 07` | `-8% do +8%` (skala `-25%..+25%`) | Symetryczne paski ze strefami ostrzegawczymi powyżej `±10%` (zmieniają kolor na czerwony przy `|korekta| > 10%`). |
+| **Korekty paliwowe (`STFT` / `LTFT`)** | OBD2 `01 06`, `01 07` | `-8% do +8%` (skala `-25%..+25%`) | Symetryczne paski ze strefami ostrzegawczymi powyżej `±10%` (zmieniają kolor na czerwony przy \` |
 | **Kafelki czujników (`MAF`, `IAT`, `TPS`)** | OBD2 `01 10`, `01 0F`, `01 11` | `MAF`: `1.8–5.5 g/s`<br>`IAT`: `zewn. -6..+40 °C`<br>`TPS`: `1–6%` | Kontekstowe podświetlanie anomalii na rozgrzanym biegu jałowym (`płyn ≥ 70 °C`, `pedał gazu == 0%`). |
 | **Kafelek momentu i mocy** | CAN `0x186` | `0 – 195 Nm` / `HP` | Pasywny odczyt efektywnego momentu obrotowego i wyliczonej mocy w KM (działa również podczas jazdy). |
 | **Kafelek obciążenia alternatora** | CAN `0x212` | `0 – 100%` / `W` | Pasywne wypełnienie sterowania alternatorem oraz pobór mocy mechanicznej w Watach (działa również podczas jazdy). |
@@ -133,6 +133,7 @@ Ekran diagnostyczny łączący pasywną telemetrię momentu obrotowego i alterna
 ---
 
 ### 4. Nadwozie i oświetlenie (`body_page`)
+
 ![Body and Lighting](doc/body.jpg)
 
 Rzut z góry nadwozia Grandtour połączony ze schematem przedniego i tylnego oświetlenia zewnętrznego.
@@ -147,6 +148,7 @@ Rzut z góry nadwozia Grandtour połączony ze schematem przedniego i tylnego o�
 ---
 
 ### 5. Sniffer magistrali CAN (`sniffer_page`)
+
 ![CAN Bus Sniffer](doc/sniffer.jpg)
 
 6-kanałowy analizator ramek CAN na żywo z zapisem w pamięci NVS oraz dwukolorową mapą cieplną zmian bajtów.
@@ -158,6 +160,7 @@ Rzut z góry nadwozia Grandtour połączony ze schematem przedniego i tylnego o�
 ---
 
 ### 6. Konsola deweloperska i inżynierska (`dev_page`)
+
 ![Developer Console](doc/dev.jpg)
 
 Wbudowany pakiet diagnostyczno-walidacyjny z uruchamianym na żądanie punktem dostępowym **Wi-Fi SoftAP (`Laguna-Cockpit-Dev`)** oraz chronionym mutexem **serwerem zrzutów ekranu BMP** (`192.168.4.1:8080/screenshot.bmp`, zwracającym `503 Service Unavailable`, gdy przechwytywanie już trwa). Zapisy do NVS/Flash ograniczają `flash_write_interval: 60min`, porównanie masek PID przed nadpisaniem oraz celowe `restore_value: true` dla `dtc_pending_nvs`.
@@ -217,6 +220,7 @@ Pełna specyfikacja wszystkich ramek **CAN-HS 500 kbps** (11-bitowe standardowe 
 
 ## Struktura plików projektu
 
+```text
     ├── laguna-jc3248w535.yaml                 # Główna konfiguracja ESPHome (ESP32-S3, AXS15231B QSPI, TWAI CAN, czcionki, Wi-Fi)
     ├── laguna-jc3248w535_build.bat            # Przenośny skrypt CLI dla Windows do kompilacji i wgrywania firmware
     ├── fonts/                                 # Lokalne czcionki TTF/OTF (DSEG7Classic-Bold, materialdesignicons-webfont)
@@ -241,6 +245,7 @@ Pełna specyfikacja wszystkich ramek **CAN-HS 500 kbps** (11-bitowe standardowe 
             ├── sniffer_logic.yaml             # Zapis wybranych ID w NVS oraz wykrywanie nowych ID w tle
             ├── dev_ui.yaml                    # Interfejs konsoli deweloperskiej
             └── dev_logic.yaml                 # 6 testów walidacyjnych sprzętu/CAN oraz przełącznik Wi-Fi i serwera BMP
+```
 
 ---
 
@@ -249,16 +254,20 @@ Pełna specyfikacja wszystkich ramek **CAN-HS 500 kbps** (11-bitowe standardowe 
 Projekt można skompilować i wgrać przy użyciu interfejsu graficznego **ESPHome Device Builder**, dołączonego przenośnego skryptu dla Windows lub standardowego **ESPHome CLI**.
 
 ### Opcja 1: Przenośny skrypt CLI dla Windows (`laguna-jc3248w535_build.bat`)
+
 Umieść pliki repozytorium w swoim katalogu roboczym (np. `C:\Users\<użytkownik>\esphome\`) i uruchom **`laguna-jc3248w535_build.bat`**. Skrypt automatycznie wykrywa lokalne środowisko Pythona ESPHome / ESPHome Device Builder i wyświetla interaktywne menu:
+
 * **`[1] COMPILE ONLY`:** Buduje obraz binarny firmware (`.esphome/build/laguna-jc3248w535/.pioenvs/laguna-jc3248w535/firmware.bin`) bez konieczności podłączania płytki ESP32-S3.
 * **`[2] COMPILE & FLASH`:** Kompiluje projekt, automatycznie wykrywa port COM podłączonego modułu **JC3248W535C**, wgrywa firmware i otwiera podgląd logów na żywo.
 * **`[3] CLEAN BUILD FILES`:** Czyści pamięć podręczną kompilacji `.esphome` (przydatne po zmianach w `sdkconfig_options` lub plikach nagłówkowych C++).
 
 ### Opcja 2: ESPHome Device Builder (Desktop / Home Assistant)
+
 1. Skopiuj plik `laguna-jc3248w535.yaml`, katalog `fonts/` oraz katalog `laguna-jc3248w535/` do swojego katalogu konfiguracyjnego ESPHome.
-2. Otwórz **ESPHome Device Builder**, wybierz **Laguna JC3248W535** i kliknij **Install** → **Plug into this computer** (pierwsze wgranie przez USB-C) lub **Manual download** (format Modern `.bin` do wgrania przez [ESPHome Web](https://esphome.io)).
+2. Open **ESPHome Device Builder**, wybierz **Laguna JC3248W535** i kliknij **Install** → **Plug into this computer** (pierwsze wgranie przez USB-C) lub **Manual download** (format Modern `.bin` do wgrania przez [ESPHome Web](https://esphome.io)).
 
 ### Opcja 3: Standardowy wiersz poleceń (Linux / macOS / Windows)
+
 ```bash
 # Tylko kompilacja
 esphome compile laguna-jc3248w535.yaml
