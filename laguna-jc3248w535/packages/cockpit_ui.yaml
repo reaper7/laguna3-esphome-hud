@@ -114,7 +114,7 @@ lvgl:
                   text: "\U000F0D5F"
 
         - obj:
-            id: pill_light_mode
+            id: pill_cruise
             x: !lambda 'return hud_defaults::LEFT_MARGIN;'
             y: !lambda 'return hud_defaults::pill_row_y(5);'
             width: !lambda 'return hud_defaults::PILL_SIZE;'
@@ -126,16 +126,16 @@ lvgl:
             pad_all: 0
             widgets:
               - label:
-                  id: lbl_light_mode
+                  id: lbl_cruise
                   align: CENTER
-                  text_font: font_tile_icons
-                  text_color: 0x8B949E
-                  text: "\U000F05A8"
+                  text_font: font_car_icons
+                  text_color: 0x484F58
+                  text: "\U000F0D60"
 
         # ================= SECOND BOTTOM ROW: 40x40 PILLS ==========================================
         - obj:
-            id: pill_dtc_pending_badge
-            x: !lambda 'return hud_defaults::DTC_PILL_X;'
+            id: pill_ac_clutch
+            x: !lambda 'return hud_defaults::CLUTCH_PILL_X;'
             y: !lambda 'return hud_defaults::BOTTOM_ROW_Y;'
             width: !lambda 'return hud_defaults::PILL_SIZE;'
             height: !lambda 'return hud_defaults::PILL_SIZE;'
@@ -146,11 +146,12 @@ lvgl:
             pad_all: 0
             widgets:
               - label:
-                  id: lbl_dtc_pending_badge
+                  id: lbl_ac_clutch
                   align: CENTER
-                  text_font: font_tile_icons
+                  text_font: font_car_icons
                   text_color: 0x484F58
-                  text: "\U000F1814"
+                  text: "\U000F1936"
+
 
         - obj:
             id: pill_doors
@@ -172,8 +173,8 @@ lvgl:
                   text: "\U000F0B6B"
 
         - obj:
-            id: pill_cruise
-            x: !lambda 'return hud_defaults::CRUISE_PILL_X;'
+            id: pill_light_mode
+            x: !lambda 'return hud_defaults::LIGHT_MODE_PILL_X;'
             y: !lambda 'return hud_defaults::BOTTOM_ROW_Y;'
             width: !lambda 'return hud_defaults::PILL_SIZE;'
             height: !lambda 'return hud_defaults::PILL_SIZE;'
@@ -184,15 +185,15 @@ lvgl:
             pad_all: 0
             widgets:
               - label:
-                  id: lbl_cruise
+                  id: lbl_light_mode
                   align: CENTER
-                  text_font: font_car_icons
-                  text_color: 0x484F58
-                  text: "\U000F0D60"
+                  text_font: font_tile_icons
+                  text_color: 0x8B949E
+                  text: "\U000F05A8"
 
         - obj:
-            id: pill_ac_clutch
-            x: !lambda 'return hud_defaults::CLUTCH_PILL_X;'
+            id: pill_dtc_pending_badge
+            x: !lambda 'return hud_defaults::DTC_PILL_X;'
             y: !lambda 'return hud_defaults::BOTTOM_ROW_Y;'
             width: !lambda 'return hud_defaults::PILL_SIZE;'
             height: !lambda 'return hud_defaults::PILL_SIZE;'
@@ -203,11 +204,11 @@ lvgl:
             pad_all: 0
             widgets:
               - label:
-                  id: lbl_ac_clutch
+                  id: lbl_dtc_pending_badge
                   align: CENTER
-                  text_font: font_car_icons
+                  text_font: font_tile_icons
                   text_color: 0x484F58
-                  text: "\U000F1936"
+                  text: "\U000F1814"
 
         # Bottom horizontal T & L bars (single declaration each)
         # T (obramowana etykieta + rozciągnięty pasek)
@@ -569,7 +570,7 @@ lvgl:
               - label:
                   id: ext_temp_label
                   align: CENTER
-                  x: -10
+                  x: 0
                   y: 3
                   text_font: font_card_val
                   text_color: 0xF0F6FC
@@ -620,7 +621,7 @@ lvgl:
               - label:
                   id: coolant_temp_label
                   align: CENTER
-                  x: -10
+                  x: 0
                   y: 3
                   text_font: font_card_val
                   text_color: 0xF0F6FC
@@ -671,10 +672,10 @@ lvgl:
               - label:
                   id: batt_label
                   align: CENTER
-                  x: -14
+                  x: -2
                   y: 3
                   text_font: font_card_val
-                  text_color: 0xF0F6FC
+                  text_color: 0x8B949E
                   text: "--.-"
               - label:
                   id: batt_unit_label
@@ -725,15 +726,16 @@ lvgl:
               - label:
                   id: fuel_label
                   align: CENTER
-                  x: -14
+                  x: 0
                   y: 3
+                  text_align: CENTER
                   text_font: font_card_val
-                  text_color: 0xF0F6FC
+                  text_color: 0x8B949E
                   text: "--"
               - label:
                   id: fuel_unit_label
                   align: RIGHT_MID
-                  x: -5
+                  x: -6
                   y: 4
                   text_font: font_small
                   text_color: !lambda 'return lv_color_hex(hud_defaults::UNIT_TEXT_COLOR);'

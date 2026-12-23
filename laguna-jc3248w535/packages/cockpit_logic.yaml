@@ -526,34 +526,63 @@ interval:
                   const char* title_txt = "FUEL";
                   const char* unit_txt = "L";
                   const char* sub_txt = "";
+                  int val_x = 0;
+                  bool show_unit = false;
+                  bool fuel_missing = false;
 
                   if (mode == 0) {
                     title_txt = "FUEL";
                     unit_txt = "L";
-                    if (id(fuel_liters) >= 0.0f) snprintf(val_buf, sizeof(val_buf), "%.0f", id(fuel_liters));
-                    else snprintf(val_buf, sizeof(val_buf), "--");
+                    show_unit = true;
+                    val_x = 0;
+                    if (id(fuel_liters) >= 0.0f) {
+                      snprintf(val_buf, sizeof(val_buf), "%.0f", id(fuel_liters));
+                    } else {
+                      snprintf(val_buf, sizeof(val_buf), "--");
+                      fuel_missing = true;
+                    }
                     sub_txt = low_f ? "LOW FUEL" : "TANK";
                   } else if (mode == 1) {
                     title_txt = "INST";
-                    unit_txt = "L/100";
-                    if (spd_now < 5) snprintf(val_buf, sizeof(val_buf), "--.-");
-                    else if (fuel_cut) snprintf(val_buf, sizeof(val_buf), "00.0");
-                    else snprintf(val_buf, sizeof(val_buf), "%.1f", smooth_inst_l100);
+                    unit_txt = "";
+                    val_x = 0;
+                    if (spd_now < 5) {
+                      snprintf(val_buf, sizeof(val_buf), "--.-");
+                      fuel_missing = true;
+                    } else if (fuel_cut) {
+                      snprintf(val_buf, sizeof(val_buf), "00.0");
+                    } else {
+                      snprintf(val_buf, sizeof(val_buf), "%.1f", smooth_inst_l100);
+                    }
                     sub_txt = low_f ? "LOW FUEL" : "L/100km";
                   } else if (mode == 2) {
                     title_txt = "AVG";
-                    unit_txt = "L/100";
-                    if (id(fuel_avg_l100) >= 0.0f) snprintf(val_buf, sizeof(val_buf), "%.1f", id(fuel_avg_l100));
-                    else snprintf(val_buf, sizeof(val_buf), "--.-");
+                    unit_txt = "";
+                    val_x = 0;
+                    if (id(fuel_avg_l100) >= 0.0f) {
+                      snprintf(val_buf, sizeof(val_buf), "%.1f", id(fuel_avg_l100));
+                    } else {
+                      snprintf(val_buf, sizeof(val_buf), "--.-");
+                      fuel_missing = true;
+                    }
                     sub_txt = low_f ? "LOW FUEL" : "L/100km";
                   } else {
                     title_txt = "RANGE";
-                    unit_txt = "km";
-                    if (id(fuel_range_km) >= 0) snprintf(val_buf, sizeof(val_buf), "%d", id(fuel_range_km));
-                    else snprintf(val_buf, sizeof(val_buf), "---");
+                    unit_txt = "";
+                    val_x = 0;
+                    if (id(fuel_range_km) >= 0) {
+                      snprintf(val_buf, sizeof(val_buf), "%d", id(fuel_range_km));
+                    } else {
+                      snprintf(val_buf, sizeof(val_buf), "---");
+                      fuel_missing = true;
+                    }
                     sub_txt = low_f ? "LOW FUEL" : "km";
                   }
 
+                  uint32_t fuel_val_col = fuel_missing ? 0x8B949E : (low_f ? 0xF59E0B : 0xF0F6FC);
+
+                  lv_obj_set_pos(id(fuel_label), val_x, 3);
+                  lv_obj_set_hidden(id(fuel_unit_label), !show_unit);
                   lv_label_set_text(id(fuel_title), title_txt);
                   lv_label_set_text(id(fuel_label), val_buf);
                   lv_label_set_text(id(fuel_unit_label), unit_txt);
@@ -561,7 +590,7 @@ interval:
 
                   lv_obj_set_style_bg_color(id(fuel_card), lv_color_hex(low_f ? 0x2E1F05 : 0x161B22), 0);
                   lv_obj_set_style_border_color(id(fuel_card), lv_color_hex(low_f ? 0xF59E0B : 0x8B949E), 0);
-                  lv_obj_set_style_text_color(id(fuel_label), lv_color_hex(low_f ? 0xF59E0B : 0xF0F6FC), 0);
+                  lv_obj_set_style_text_color(id(fuel_label), lv_color_hex(fuel_val_col), 0);
                   lv_obj_set_style_text_color(id(fuel_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
                   lv_obj_set_style_text_color(id(fuel_icon_label), lv_color_hex(low_f ? 0xF59E0B : 0x484F58), 0);
                   lv_obj_set_style_text_color(id(fuel_warn_label), lv_color_hex(low_f ? 0xF59E0B : 0x8B949E), 0);
@@ -595,29 +624,41 @@ interval:
                   lv_obj_set_style_text_color(id(lbl_dtc_pending_badge), lv_color_hex(col), 0);
                 }
 
-                static int last_batt_dv = -1;
+                static int last_batt_dv = -999;
                 static int last_cold_eng = -1;
                 bool cold_engine = (id(temp_coolant) < 70);
                 int cold_state = cold_engine ? 1 : 0;
-                int dv = (int)(id(battery_volt) * 10.0f + 0.5f);
+                int dv = (id(battery_volt) > 0.0f) ? (int)(id(battery_volt) * 10.0f + 0.5f) : -1;
 
-                if ((dv != last_batt_dv || cold_state != last_cold_eng || force_redraw) && dv > 0) {
+                if (dv != last_batt_dv || cold_state != last_cold_eng || force_redraw) {
                   last_batt_dv = dv;
                   last_cold_eng = cold_state;
-                  char buf[16];
-                  snprintf(buf, sizeof(buf), "%.1f", id(battery_volt));
-                  lv_label_set_text(id(batt_label), buf);
-                  lv_label_set_text(id(batt_unit_label), "V");
-                  float max_v = cold_engine ? 15.4f : 15.0f;
-                  bool low_v = (id(battery_volt) < 11.8f);
-                  bool high_v = (id(battery_volt) > max_v);
-                  bool alert = low_v || high_v;
-                  lv_obj_set_style_bg_color(id(batt_card), lv_color_hex(alert ? 0x3B0D11 : 0x161B22), 0);
-                  lv_obj_set_style_border_color(id(batt_card), lv_color_hex(alert ? 0xF85149 : 0x8B949E), 0);
-                  lv_obj_set_style_text_color(id(batt_label), lv_color_hex(alert ? 0xF85149 : 0x3FB950), 0);
-                  lv_obj_set_style_text_color(id(batt_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
-                  lv_obj_set_style_text_color(id(batt_icon_label), lv_color_hex(alert ? 0xF85149 : 0x484F58), 0);
-                  lv_label_set_text(id(batt_warn_label), low_v ? "LOW BATT" : (high_v ? "OVERCHARGE" : ""));
+
+                  if (dv > 0) {
+                    char buf[16];
+                    snprintf(buf, sizeof(buf), "%.1f", id(battery_volt));
+                    lv_label_set_text(id(batt_label), buf);
+                    lv_label_set_text(id(batt_unit_label), "V");
+                    float max_v = cold_engine ? 15.4f : 15.0f;
+                    bool low_v = (id(battery_volt) < 11.8f);
+                    bool high_v = (id(battery_volt) > max_v);
+                    bool alert = low_v || high_v;
+                    lv_obj_set_style_bg_color(id(batt_card), lv_color_hex(alert ? 0x3B0D11 : 0x161B22), 0);
+                    lv_obj_set_style_border_color(id(batt_card), lv_color_hex(alert ? 0xF85149 : 0x8B949E), 0);
+                    lv_obj_set_style_text_color(id(batt_label), lv_color_hex(alert ? 0xF85149 : 0x3FB950), 0);
+                    lv_obj_set_style_text_color(id(batt_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
+                    lv_obj_set_style_text_color(id(batt_icon_label), lv_color_hex(alert ? 0xF85149 : 0x484F58), 0);
+                    lv_label_set_text(id(batt_warn_label), low_v ? "LOW BATT" : (high_v ? "OVERCHARGE" : ""));
+                  } else {
+                    lv_label_set_text(id(batt_label), "--.-");
+                    lv_label_set_text(id(batt_unit_label), "V");
+                    lv_obj_set_style_bg_color(id(batt_card), lv_color_hex(0x161B22), 0);
+                    lv_obj_set_style_border_color(id(batt_card), lv_color_hex(0x8B949E), 0);
+                    lv_obj_set_style_text_color(id(batt_label), lv_color_hex(0x8B949E), 0);
+                    lv_obj_set_style_text_color(id(batt_unit_label), lv_color_hex(hud_defaults::UNIT_TEXT_COLOR), 0);
+                    lv_obj_set_style_text_color(id(batt_icon_label), lv_color_hex(0x484F58), 0);
+                    lv_label_set_text(id(batt_warn_label), "");
+                  }
                 }
 
   # UDS DTC check strictly once on boot and once after engine shutdown
@@ -844,8 +885,9 @@ canbus:
               id(last_can_rx) = millis();
               id(is_night_mode) = can_dbc::decode_night_mode(x);
               float raw_scale = can_dbc::decode_rheostat_percent(x) / 100.0f;
-              float linear_scale = (raw_scale <= 0.50f) ? 0.0f : ((raw_scale - 0.50f) * 2.0f);
-              id(rheostat_scale) = linear_scale * linear_scale;
+              if (raw_scale < 0.0f) raw_scale = 0.0f;
+              if (raw_scale > 1.0f) raw_scale = 1.0f;
+              id(rheostat_scale) = raw_scale;
 
               float night_span = hud_defaults::BRIGHT_NIGHT_MAX - hud_defaults::BRIGHT_NIGHT_MIN;
               float target_b = id(is_night_mode)

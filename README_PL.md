@@ -11,7 +11,7 @@ Dedykowany, wysokokontrastowy cyfrowy kokpit samochodowy oraz konsola diagnostyc
 * **Zerowe obciążenie magistrali podczas jazdy:** Pasywny nasłuch CAN (`canbus`) dekoduje telemetrię pojazdu w czasie rzeczywistym bez wysyłania ani jednej ramki diagnostycznej w trakcie ruchu pojazdu (`vehicle_speed > 0`).
 * **Inteligentna diagnostyka aktywna (wyłącznie na postoju / na biegu wstecznym):**
   * **OBD2 Mode `0x01` (`0x7DF` → `0x7E8`):** Odpytywanie uruchamiane wyłącznie na postoju przy pracującym silniku (`vehicle_speed == 0 && engine_rpm > 300`) oraz podczas wyświetlania ekranu silnika.
-  * **Tylny asystent parkowania UPA (`0x74E` → `0x76E`):** Otwiera sesję diagnostyczną (`02 10 C0` z cyklicznym podtrzymaniem) i odpytuje czujniki (`02 21 02`) wyłącznie po potwierdzeniu biegu wstecznego przez co najmniej `600 ms`. Filtruje dalekie echa wykraczające poza realny zasięg wykrywania czujników (`150 cm` środkowe, `80 cm` skrajne narożne).
+  * **Tylny asystent parkowania UPA (`0x74E` → `0x76E`):** Otwiera sesję diagnostyczną (`02 10 C0` z cyklicznym podtrzymaniem) i odpytuje czujniki (`02 21 02`) wyłącznie po potwierdzeniu biegu wstecznego przez co najmniej `1000 ms` (`5 × 200 ms`). Filtruje dalekie echa wykraczające poza realny zasięg wykrywania czujników (`150 cm` środkowe, `80 cm` skrajne narożne).
   * **Odczyt błędów ECU UDS (`0x7E0` → `0x7E8`):** Wykonywany jednorazowo po uruchomieniu oraz po zgaszeniu silnika (`19 02 3B`), wyświetlający okno modalne (`IGNORE ERR` / `CLEAN ERR`), które zamyka się automatycznie po odpaleniu silnika (`engine_rpm > 300`).
 * **Dwuetapowe zarządzanie zasilaniem:**
   * **Etap 1 (15 s po zaniku ruchu na magistrali CAN):** Wyłączenie podświetlenia ekranu oraz wstrzymanie renderowania LVGL.
@@ -72,8 +72,8 @@ Dedykowany, wysokokontrastowy cyfrowy kokpit samochodowy oraz konsola diagnostyc
 * **Dolny pasek kropek nawigacyjnych:** Wizualny wskaźnik aktywnej strony na dole głównych ekranów (`y: 311`).
 * **Interaktywne kafelki i okna wyskakujące:**
   * Dotknięcie kafelka **Paliwo (`FUEL`)** na ekranie głównym przełącza 4 tryby wskazań paliwa i podróży.
-  * Dotknięcie **znaku ograniczenia prędkości** otwiera konsolę **CAN Sniffer**.
-  * Włączenie **biegu wstecznego (`≥ 600 ms`)** automatycznie wyświetla wyskakujące okno **radaru cofania** na ekranie głównym oraz aktywuje segmenty pod zderzakiem na ekranie nadwozia.
+  * **Długie przytrzymanie** centralnej **tarczy prędkościomierza** (`center_speed_dial`) na ekranie głównym otwiera konsolę **CAN Sniffer**.
+  * Włączenie **biegu wstecznego (`≥ 1000 ms`)** automatycznie wyświetla wyskakujące okno **radaru cofania** na ekranie głównym oraz aktywuje segmenty pod zderzakiem na ekranie nadwozia.
 
 ---
 
@@ -96,7 +96,7 @@ Podstawowy ekran jazdy zaprojektowany w wysokokontrastowym ciemnym motywie z ada
 | **Kafelek temperatury płynu** | `0x5DA` | `-40 °C do +150 °C` | Etykiety stanu: `COLD` (`< 70 °C`), `OK` (`70 – 104 °C`), `HIGH` (`≥ 105 °C`). |
 | **Kafelek napięcia akumulatora** | `0x6F8` | `8.0 V – 18.0 V` | Ostrzega przy `< 11.8 V` (`LOW BATT`) lub przeładowaniu (`> 15.4 V` na zimnym / `> 15.0 V` na rozgrzanym silniku). |
 | **Wielotrybowy kafelek paliwa** | `0x6FB`, `0x66A` | Dotknij, aby przełączyć 4 tryby | **1. `FUEL`:** Poziom paliwa w zbiorniku (`0 – 66 L`)<br>**2. `INST`:** Spalanie chwilowe (`L/100km` lub `L/h` na postoju z 2-sekundowego okna kroczącego)<br>**3. `AVG`:** Średnie spalanie (`L/100km`)<br>**4. `RANGE`:** Szacowany zasięg (`km`) |
-| **Nakładka radaru cofania** | `0x74E` → `0x76E` | `0 – 150 cm` (środek)<br>`0 – 80 cm` (boki) | Inteligentne okno wyskakujące na środku obrotomierza po przytrzymaniu wstecznego `≥ 600 ms` **oraz** wykryciu przeszkody w realnym zasięgu (`≤ 150 cm` środek / `≤ 80 cm` boki); znika automatycznie, gdy droga jest wolna. Pokazuje najbliższy dystans (`cm`) oraz 4-stopniowe słupki stref (`ROL`, `RIL`, `RIR`, `ROR`). |
+| **Nakładka radaru cofania** | `0x74E` → `0x76E` | `0 – 150 cm` (środek)<br>`0 – 80 cm` (boki) | Inteligentne okno wyskakujące na środku obrotomierza po przytrzymaniu wstecznego `≥ 1000 ms` **oraz** wykryciu przeszkody w realnym zasięgu (`≤ 150 cm` środek / `≤ 80 cm` boki); znika automatycznie, gdy droga jest wolna. Pokazuje najbliższy dystans (`cm`) oraz 4-stopniowe słupki stref (`ROL`, `RIL`, `RIR`, `ROR`). |
 | **Okno modalne błędów ECU** | `0x7E0` → `0x7E8` | UDS `0x19 0x02` / `0x14` | Wyświetla aktywne/zapisane kody błędów DTC wraz z opisami; przyciski `IGNORE ERR` i `CLEAN ERR` (z blokadą przy pracującym silniku) oraz automatyczne zamknięcie po starcie silnika (`> 300 RPM`). |
 
 ---
@@ -140,7 +140,7 @@ Rzut z góry nadwozia Grandtour połączony ze schematem przedniego i tylnego o�
 | Widżet / Strefa | Źródło CAN | Stany | Opis |
 | :--- | :--- | :--- | :--- |
 | **Rzut z góry Grandtour** | `0x5DE` | Otwarte / Zamknięte | Animacja otwierania wszystkich 4 drzwi (`FL`, `FR`, `RL`, `RR`), tylnej klapy oraz migające lusterka boczne. |
-| **Segmenty czujników cofania** | `0x74E` → `0x76E` | 4 kolorowe segmenty | Pojawiają się pod tylnym zderzakiem po potwierdzeniu biegu wstecznego (`≥ 600 ms`), pokazując strefy zieloną/bursztynową/czerwoną dla `ROL`, `RIL`, `RIR`, `ROR`. |
+| **Segmenty czujników cofania** | `0x74E` → `0x76E` | 4 kolorowe segmenty | Pojawiają się pod tylnym zderzakiem po potwierdzeniu biegu wstecznego (`≥ 1000 ms`), pokazując strefy zieloną/bursztynową/czerwoną dla `ROL`, `RIL`, `RIR`, `ROR`. |
 | **Widok oświetlenia przedniego** | `0x5DE` | Wył. / Aktywne | Wizualizacja świateł pozycyjnych, mijania H7, drogowych, przeciwmgielnych przednich oraz kierunkowskazów. |
 | **Widok oświetlenia tylnego** | `0x5DE`, `0x35C`, `0x212` | Wył. / Aktywne | Wizualizacja świateł pozycyjnych, 3 świateł stopu (w tym trzeciego światła w spoilerze), przeciwmgielnego tylnego, wstecznego oraz kierunkowskazów. |
 
@@ -160,7 +160,7 @@ Rzut z góry nadwozia Grandtour połączony ze schematem przedniego i tylnego o�
 ### 6. Konsola deweloperska i inżynierska (`dev_page`)
 ![Developer Console](doc/dev.jpg)
 
-Wbudowany pakiet diagnostyczno-walidacyjny z uruchamianym na żądanie punktem dostępowym **Wi-Fi SoftAP (`Laguna-Cockpit-Dev`)** oraz bezpiecznym wątkowo **serwerem zrzutów ekranu BMP** (`192.168.4.1:8080/screenshot.bmp`).
+Wbudowany pakiet diagnostyczno-walidacyjny z uruchamianym na żądanie punktem dostępowym **Wi-Fi SoftAP (`Laguna-Cockpit-Dev`)** oraz chronionym mutexem **serwerem zrzutów ekranu BMP** (`192.168.4.1:8080/screenshot.bmp`, zwracającym `503 Service Unavailable`, gdy przechwytywanie już trwa). Zapisy do NVS/Flash ograniczają `flash_write_interval: 60min`, porównanie masek PID przed nadpisaniem oraz celowe `restore_value: true` dla `dtc_pending_nvs`.
 
 * **`DEV [1/6]` Skanowanie PID ECU M4R:** Odpytuje maski bitowe obsługiwanych PID-ów OBD2 (`01 00` oraz `01 20`) i zapisuje wyniki w pamięci NVS.
 * **`DEV [2/6]` Pedały i przełączniki:** Weryfikacja na żywo hamulca (`0x35C`), sprzęgła (`0x35C`), biegu wstecznego (`0x212`) oraz świateł drogowych (`0x5DE`).
@@ -211,7 +211,7 @@ Pełna specyfikacja wszystkich ramek **CAN-HS 500 kbps** (11-bitowe standardowe 
 | **`0x7DF`** | **`0x7E8`** | Sterownik silnika (Broadcast OBD2) | `02 01 <PID>`<br>(`0E`, `14`, `06`, `07`, `10`, `0F`, `11`) | `active_page == 2` ORAZ `vehicle_speed == 0` ORAZ `engine_rpm > 300` | Kąt wyprzedzenia zapłonu (`°`), Sonda O2 B1S1 (`V`), STFT (`%`), LTFT (`%`), MAF (`g/s`), IAT (`°C`), TPS (`%`) |
 | **`0x7DF`** | **`0x7E8`** | Sterownik silnika (Skanowanie PID) | `02 01 00` oraz `02 01 20` | Ręczne uruchomienie w `DEV [1/6]` | 32-bitowe maski obsługiwanych PID-ów OBD2 (zapisywane w NVS) |
 | **`0x7E0`** | **`0x7E8`** | Sterownik silnika (Fizyczny UDS) | `03 19 02 3B` (Odczyt DTC)<br>`04 14 FF FF FF` (Kasowanie DTC) | Raz przy starcie i raz po zgaszeniu silnika (`vehicle_speed == 0`) | Aktywne / oczekujące / zapisane kody błędów DTC wraz z opisami |
-| **`0x74E`** | **`0x76E`** | Tylny asystent parkowania (`UPA`) | `02 21 02` + ISO-TP Flow Control `30 00 00` | `gear_reverse == true` utrzymane przez `≥ 600 ms` (`active_page == 0` lub `3`) | Odległości z 4 czujników `ROL`, `RIL`, `RIR`, `ROR` (`cm`) + przeliczony przez ECU najbliższy dystans (`cm`) |
+| **`0x74E`** | **`0x76E`** | Tylny asystent parkowania (`UPA`) | `02 21 02` + ISO-TP Flow Control `30 00 00` | `gear_reverse == true` utrzymane przez `≥ 1000 ms` (`active_page == 0` lub `3`) | Odległości z 4 czujników `ROL`, `RIL`, `RIR`, `ROR` (`cm`) + przeliczony przez ECU najbliższy dystans (`cm`) |
 
 ---
 
@@ -221,9 +221,10 @@ Pełna specyfikacja wszystkich ramek **CAN-HS 500 kbps** (11-bitowe standardowe 
     ├── laguna-jc3248w535_build.bat            # Przenośny skrypt CLI dla Windows do kompilacji i wgrywania firmware
     ├── fonts/                                 # Lokalne czcionki TTF/OTF (DSEG7Classic-Bold, materialdesignicons-webfont)
     └── laguna-jc3248w535/
+        ├── default_settings.h                   # Wspólna geometria UI, zakresy jasności i kolor jednostek
         ├── laguna_can_dbc.h                   # Scentralizowane ID ramek CAN i dekodery inline (canv_v91.04 i UPA)
         ├── can_analyzer.h                     # Baza ramek Sniffera CAN oraz silnik mapy cieplnej LVGL
-        ├── screenshot_bmp.h                   # Bezpieczny wątkowo serwer HTTP zrzutów ekranu BMP (port 8080)
+        ├── screenshot_bmp.h                   # Chroniony mutexem serwer HTTP zrzutów ekranu BMP (port 8080)
         └── packages/
             ├── nav_manager.yaml               # Obsługa gestów przesuwania, pasek kropek nawigacyjnych, modal RST IDS
             ├── power_manager.yaml             # Dwuetapowe usypianie (wygaszenie po 15 s, Deep Sleep po 300 s)

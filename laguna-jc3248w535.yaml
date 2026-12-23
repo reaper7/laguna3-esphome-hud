@@ -88,6 +88,9 @@ psram:
   mode: octal
   speed: 80MHz
 
+preferences:
+  flash_write_interval: 60min
+
 logger:
   level: INFO
 

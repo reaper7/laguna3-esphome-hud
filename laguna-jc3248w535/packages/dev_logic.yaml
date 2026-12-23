@@ -258,8 +258,12 @@ script:
   - id: dev_confirm_operator
     then:
       - lambda: |-
-          if (id(dev_pid_got_00)) id(saved_pid_mask_00) = id(dev_pid_mask_00);
-          if (id(dev_pid_got_20)) id(saved_pid_mask_20) = id(dev_pid_mask_20);
+          if (id(dev_pid_got_00) && id(saved_pid_mask_00) != id(dev_pid_mask_00)) {
+            id(saved_pid_mask_00) = id(dev_pid_mask_00);
+          }
+          if (id(dev_pid_got_20) && id(saved_pid_mask_20) != id(dev_pid_mask_20)) {
+            id(saved_pid_mask_20) = id(dev_pid_mask_20);
+          }
 
           const char *cur_txt = lv_label_get_text(id(dev_console_lbl));
           if (cur_txt != nullptr) {

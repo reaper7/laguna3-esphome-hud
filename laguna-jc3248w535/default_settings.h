@@ -7,7 +7,7 @@ namespace hud_defaults {
   // Backlight brightness defaults (0.0f .. 1.0f)
   constexpr float BRIGHT_DAY       = 0.85f;
   constexpr float BRIGHT_NIGHT_MAX = 0.48f;
-  constexpr float BRIGHT_NIGHT_MIN = 0.06f;
+  constexpr float BRIGHT_NIGHT_MIN = 0.18f;
 
   // Main UI widget-class defaults (px)
   constexpr int LEFT_MARGIN      = 4;
@@ -33,8 +33,11 @@ namespace hud_defaults {
   constexpr int BOTTOM_ROW_Y       = 266;
   constexpr int BOTTOM_GAP         = 8;
 
+  // Bottom horizontal row: clutch -> doors -> [T/L] -> light_mode -> dtc
   constexpr int CLUTCH_PILL_X      = 52;
-  constexpr int DTC_PILL_X         = 100;
+  constexpr int DOORS_PILL_X       = 100;
+  constexpr int LIGHT_MODE_PILL_X  = 268;
+  constexpr int DTC_PILL_X         = 316;
 
   constexpr int TL_BLOCK_X         = 148;
   constexpr int TL_BLOCK_W         = 112; // 148..260
@@ -45,9 +48,6 @@ namespace hud_defaults {
   constexpr int TL_BAR_H           = 15;
   constexpr int TL_BAR_T_Y         = BOTTOM_ROW_Y + 6;  // 272..287 (było +4 / 270..285)
   constexpr int TL_BAR_L_Y         = BOTTOM_ROW_Y + 25; // 291..306 (4px przerwy od T)
-
-  constexpr int DOORS_PILL_X       = 268; // 260 + 8
-  constexpr int CRUISE_PILL_X      = 316; // 308 + 8 (koniec 356 -> 8px do fuel_card 364)
 
   // Right telemetry column defaults (px) / (colors)
   constexpr int CARD_X           = 364;

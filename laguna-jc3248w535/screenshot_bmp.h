@@ -10,6 +10,7 @@ static uint32_t cap_w = 0;
 static uint32_t cap_h = 0;
 static volatile bool cap_requested = false;
 static SemaphoreHandle_t cap_done_sem = nullptr;
+static SemaphoreHandle_t cap_mutex = nullptr;
 static lv_display_flush_cb_t orig_flush_cb = nullptr;
 
 static void capture_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
@@ -51,10 +52,20 @@ inline void service_bmp_screenshot_capture() {
   }
 }
 
+
 static esp_err_t handle_screenshot_bmp(httpd_req_t *req) {
   lv_display_t *disp = lv_display_get_default();
   if (!disp) {
     httpd_resp_send_500(req);
+    return ESP_FAIL;
+  }
+
+  if (cap_mutex == nullptr) {
+    cap_mutex = xSemaphoreCreateMutex();
+  }
+  if (cap_mutex == nullptr || xSemaphoreTake(cap_mutex, pdMS_TO_TICKS(1500)) != pdTRUE) {
+    httpd_resp_set_status(req, "503 Service Unavailable");
+    httpd_resp_sendstr(req, "Capture in progress");
     return ESP_FAIL;
   }
 
@@ -68,6 +79,7 @@ static esp_err_t handle_screenshot_bmp(httpd_req_t *req) {
   cap_h = h;
   cap_fb = (uint16_t *)heap_caps_malloc(w * h * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!cap_fb) {
+    xSemaphoreGive(cap_mutex);
     httpd_resp_send_500(req);
     return ESP_FAIL;
   }
@@ -80,6 +92,7 @@ static esp_err_t handle_screenshot_bmp(httpd_req_t *req) {
     cap_requested = false;
     heap_caps_free(cap_fb);
     cap_fb = nullptr;
+    xSemaphoreGive(cap_mutex);
     httpd_resp_send_500(req);
     return ESP_FAIL;
   }
@@ -135,6 +148,7 @@ static esp_err_t handle_screenshot_bmp(httpd_req_t *req) {
   httpd_resp_send_chunk(req, nullptr, 0);
   heap_caps_free(cap_fb);
   cap_fb = nullptr;
+  xSemaphoreGive(cap_mutex);
   return ESP_OK;
 }
 
