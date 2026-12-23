@@ -29,17 +29,25 @@ namespace hud_defaults {
     }
   }
 
-  // Vertical T / L gauges inside 2nd icon column (combined width = PILL_SIZE = 40px)
-  constexpr int TL_TOP_Y         = 111;   // Start of empty slot 2
-  constexpr int TL_BOTTOM_Y      = 203;   // End of empty slot 3 (92px total height)
-  constexpr int TL_LABEL_H       = 13;
-  constexpr int TL_GAP_Y         = 2;
-  constexpr int TL_BAR_Y         = TL_TOP_Y + TL_LABEL_H + TL_GAP_Y; // 126
-  constexpr int TL_BAR_H         = TL_BOTTOM_Y - TL_BAR_Y;          // 77
-  constexpr int TL_SUB_W         = 18;    // 18 + 4 + 18 = 40px
-  constexpr int TL_SUB_GAP_X     = 4;
-  constexpr int TL_BAR_T_X       = SECOND_COL_X;                      // 52
-  constexpr int TL_BAR_L_X       = SECOND_COL_X + TL_SUB_W + TL_SUB_GAP_X; // 74
+  // Bottom horizontal row (gap 8px matches pill_light_mode -> pill_ac_clutch)
+  constexpr int BOTTOM_ROW_Y       = 266;
+  constexpr int BOTTOM_GAP         = 8;
+
+  constexpr int CLUTCH_PILL_X      = 52;
+  constexpr int DTC_PILL_X         = 100;
+
+  constexpr int TL_BLOCK_X         = 148;
+  constexpr int TL_BLOCK_W         = 112; // 148..260
+  constexpr int TL_TAG_W           = 16;  // obramowane T / L
+  constexpr int TL_TAG_GAP         = 4;
+  constexpr int TL_BAR_X           = TL_BLOCK_X + TL_TAG_W + TL_TAG_GAP; // 168
+  constexpr int TL_BAR_W           = TL_BLOCK_W - TL_TAG_W - TL_TAG_GAP; // 92
+  constexpr int TL_BAR_H           = 15;
+  constexpr int TL_BAR_T_Y         = BOTTOM_ROW_Y + 6;  // 272..287 (było +4 / 270..285)
+  constexpr int TL_BAR_L_Y         = BOTTOM_ROW_Y + 25; // 291..306 (4px przerwy od T)
+
+  constexpr int DOORS_PILL_X       = 268; // 260 + 8
+  constexpr int CRUISE_PILL_X      = 316; // 308 + 8 (koniec 356 -> 8px do fuel_card 364)
 
   // Right telemetry column defaults (px) / (colors)
   constexpr int CARD_X           = 364;
@@ -50,9 +58,9 @@ namespace hud_defaults {
 
   // Center RPM meter master geometry (px)
   constexpr int METER_BASE_SIZE  = 276;
-  constexpr int METER_X          = 97;    // Shifted right by 1px (was 96)
-  constexpr int METER_Y          = 29;    // Keeps vertical center at y: 160 (or 22 for base)
-  constexpr int METER_SIZE       = 262;   // Fits cleanly between x: 94 and x: 364 (or 276 for base)
+  constexpr int METER_X          = 73;    // Centered between first icon col end (44) and cards (364)
+  constexpr int METER_Y          = 5;     // było 7 -> dół tarczy na 267 (5 + 262)
+  constexpr int METER_SIZE       = 262;   // Range: 73..335 (29px margin before CARD_X=364)
 
   constexpr int SPEED_DIAL_BASE  = 144;
   constexpr int RADAR_WIDTH      = 280;

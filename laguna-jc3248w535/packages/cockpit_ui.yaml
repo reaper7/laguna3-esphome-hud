@@ -132,11 +132,11 @@ lvgl:
                   text_color: 0x8B949E
                   text: "\U000F05A8"
 
-        # ================= SECOND LEFT COLUMN: 40x40 PILLS ==========================================
+        # ================= SECOND BOTTOM ROW: 40x40 PILLS ==========================================
         - obj:
             id: pill_dtc_pending_badge
-            x: !lambda 'return hud_defaults::SECOND_COL_X;'
-            y: !lambda 'return hud_defaults::pill_row_y(0);'
+            x: !lambda 'return hud_defaults::DTC_PILL_X;'
+            y: !lambda 'return hud_defaults::BOTTOM_ROW_Y;'
             width: !lambda 'return hud_defaults::PILL_SIZE;'
             height: !lambda 'return hud_defaults::PILL_SIZE;'
             bg_color: 0x161B22
@@ -154,8 +154,8 @@ lvgl:
 
         - obj:
             id: pill_doors
-            x: !lambda 'return hud_defaults::SECOND_COL_X;'
-            y: !lambda 'return hud_defaults::pill_row_y(1);'
+            x: !lambda 'return hud_defaults::DOORS_PILL_X;'
+            y: !lambda 'return hud_defaults::BOTTOM_ROW_Y;'
             width: !lambda 'return hud_defaults::PILL_SIZE;'
             height: !lambda 'return hud_defaults::PILL_SIZE;'
             bg_color: 0x161B22
@@ -171,83 +171,10 @@ lvgl:
                   text_color: 0x484F58
                   text: "\U000F0B6B"
 
-        # ================= SECOND COLUMN (y: 111..203): VERTICAL T & L =============================
-        - obj:
-            x: !lambda 'return hud_defaults::TL_BAR_T_X;'
-            y: !lambda 'return hud_defaults::TL_TOP_Y;'
-            width: !lambda 'return hud_defaults::TL_SUB_W;'
-            height: !lambda 'return hud_defaults::TL_LABEL_H;'
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 3
-            pad_all: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text_font: font_tiny
-                  text_color: 0x8B949E
-                  text: "T"
-
-        - bar:
-            id: bar_pedal_req
-            x: !lambda 'return hud_defaults::TL_BAR_T_X;'
-            y: !lambda 'return hud_defaults::TL_BAR_Y;'
-            width: !lambda 'return hud_defaults::TL_SUB_W;'
-            height: !lambda 'return hud_defaults::TL_BAR_H;'
-            min_value: 0
-            max_value: 100
-            value: 0
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 3
-            pad_all: 1
-            indicator:
-              bg_color: 0x38BDF8
-              radius: 2
-
-        - obj:
-            x: !lambda 'return hud_defaults::TL_BAR_L_X;'
-            y: !lambda 'return hud_defaults::TL_TOP_Y;'
-            width: !lambda 'return hud_defaults::TL_SUB_W;'
-            height: !lambda 'return hud_defaults::TL_LABEL_H;'
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 3
-            pad_all: 0
-            widgets:
-              - label:
-                  align: CENTER
-                  text_font: font_tiny
-                  text_color: 0x8B949E
-                  text: "L"
-
-        - bar:
-            id: bar_engine_load
-            x: !lambda 'return hud_defaults::TL_BAR_L_X;'
-            y: !lambda 'return hud_defaults::TL_BAR_Y;'
-            width: !lambda 'return hud_defaults::TL_SUB_W;'
-            height: !lambda 'return hud_defaults::TL_BAR_H;'
-            min_value: 0
-            max_value: 100
-            value: 0
-            bg_color: 0x161B22
-            border_width: 1
-            border_color: 0x8B949E
-            radius: 3
-            pad_all: 1
-            indicator:
-              bg_color: 0x3FB950
-              radius: 2
-
-        # ================= END SECOND COLUMN EMPTY SLOTS (y: 111..203): VERTICAL T & L =================
-
         - obj:
             id: pill_cruise
-            x: !lambda 'return hud_defaults::SECOND_COL_X;'
-            y: !lambda 'return hud_defaults::pill_row_y(4);'
+            x: !lambda 'return hud_defaults::CRUISE_PILL_X;'
+            y: !lambda 'return hud_defaults::BOTTOM_ROW_Y;'
             width: !lambda 'return hud_defaults::PILL_SIZE;'
             height: !lambda 'return hud_defaults::PILL_SIZE;'
             bg_color: 0x161B22
@@ -265,8 +192,8 @@ lvgl:
 
         - obj:
             id: pill_ac_clutch
-            x: !lambda 'return hud_defaults::SECOND_COL_X;'
-            y: !lambda 'return hud_defaults::pill_row_y(5);'
+            x: !lambda 'return hud_defaults::CLUTCH_PILL_X;'
+            y: !lambda 'return hud_defaults::BOTTOM_ROW_Y;'
             width: !lambda 'return hud_defaults::PILL_SIZE;'
             height: !lambda 'return hud_defaults::PILL_SIZE;'
             bg_color: 0x161B22
@@ -281,6 +208,75 @@ lvgl:
                   text_font: font_car_icons
                   text_color: 0x484F58
                   text: "\U000F1936"
+
+        # Bottom horizontal T & L bars (single declaration each)
+        # T (obramowana etykieta + rozciągnięty pasek)
+        - obj:
+            x: !lambda 'return hud_defaults::TL_BLOCK_X;'
+            y: !lambda 'return hud_defaults::TL_BAR_T_Y;'
+            width: !lambda 'return hud_defaults::TL_TAG_W;'
+            height: !lambda 'return hud_defaults::TL_BAR_H;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 3
+            pad_all: 0
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "T"
+        - bar:
+            id: bar_pedal_req
+            x: !lambda 'return hud_defaults::TL_BAR_X;'
+            y: !lambda 'return hud_defaults::TL_BAR_T_Y;'
+            width: !lambda 'return hud_defaults::TL_BAR_W;'
+            height: !lambda 'return hud_defaults::TL_BAR_H;'
+            min_value: 0
+            max_value: 100
+            value: 0
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 3
+            indicator:
+              bg_color: 0x38BDF8
+              radius: 2
+
+        # L (obramowana etykieta + rozciągnięty pasek)
+        - obj:
+            x: !lambda 'return hud_defaults::TL_BLOCK_X;'
+            y: !lambda 'return hud_defaults::TL_BAR_L_Y;'
+            width: !lambda 'return hud_defaults::TL_TAG_W;'
+            height: !lambda 'return hud_defaults::TL_BAR_H;'
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 3
+            pad_all: 0
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_tiny
+                  text_color: 0x8B949E
+                  text: "L"
+        - bar:
+            id: bar_engine_load
+            x: !lambda 'return hud_defaults::TL_BAR_X;'
+            y: !lambda 'return hud_defaults::TL_BAR_L_Y;'
+            width: !lambda 'return hud_defaults::TL_BAR_W;'
+            height: !lambda 'return hud_defaults::TL_BAR_H;'
+            min_value: 0
+            max_value: 100
+            value: 0
+            bg_color: 0x161B22
+            border_width: 1
+            border_color: 0x8B949E
+            radius: 3
+            indicator:
+              bg_color: 0x3FB950
+              radius: 2
 
         # ================= CENTER: RPM METER & SPEED/GEAR DIAL =================
         - meter:
