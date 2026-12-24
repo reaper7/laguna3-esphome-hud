@@ -55,6 +55,45 @@ esphome:
               indev = lv_indev_get_next(indev);
             }
 
+#    # demo
+#    - priority: -850
+#      then:
+#        - delay: 500ms
+#        - lambda: |-
+#            // Wyłącz sweep startowy i pokaż ekran główny
+#            id(boot_sweep_active) = false;
+#            id(active_page) = 0;
+
+#            // Utrzymaj timeout CAN (1500 ms) nieaktywny podczas demo
+#            id(last_can_rx) = millis();
+
+#            // Telemetria główna
+#            id(engine_rpm) = 2026;
+#            id(vehicle_speed) = 55;        // uruchomi strefę 50-59 km/h i znak "50"
+#            id(pedal_req_pct) = 28;        // przykładowe wychylenie łuku T
+#            id(engine_load_pct) = 35;      // przykładowe wychylenie łuku L
+
+#            // Światła i ogranicznik prędkości (limiter: 1 = aktywny bursztynowy)
+#            id(light_pos_only) = false;
+#            id(light_low) = true;
+#            id(light_high) = false;
+#            id(light_fog_front) = false;
+#            id(light_fog_rear) = true;
+#            id(cruise_state_raw) = 1;
+
+#            // Temperatury, akumulator, paliwo
+#            id(temp_ext) = 2;              // <= 3 C -> ICE RISK (niebieski kafelek)
+#            id(temp_coolant) = 87;         // norma (70-104 C)
+#            id(battery_volt) = 14.7f;      // norma
+#            id(fuel_tile_mode) = 0;        // tryb FUEL (litry)
+#            id(fuel_liters) = 53.0f;
+#            id(fuel_low_flag) = false;
+
+#            // Wymuszenie biegu 4 na wyświetlaczu i pełnego odświeżenia UI
+#            lv_label_set_text(id(gear_label), "4");
+#            lv_obj_set_style_text_color(id(gear_label), lv_color_hex(0x38BDF8), 0);
+#            id(ui_refresh_epoch)++;
+
 packages:
   nav_manager: !include laguna-jc3248w535/packages/nav_manager.yaml
   power_manager: !include laguna-jc3248w535/packages/power_manager.yaml

@@ -687,6 +687,23 @@ interval:
             - lambda: 'id(engine_was_running) = false;'
             - script.execute: check_dtc_uds
 
+#  # Tymczasowe podtrzymanie statycznego dema (usunąć przed jazdą)
+#  - interval: 1s
+#    then:
+#      - lambda: |-
+#          id(last_can_rx) = millis();
+#          id(display_sleeping) = false;
+#          id(engine_rpm) = 2026;
+#          id(vehicle_speed) = 55;
+#          id(engine_load_pct) = 35;
+#          id(pedal_req_pct) = 28;
+#          id(light_pos_only) = false;
+#          id(light_low) = true;
+#          id(light_high) = false;
+#          id(light_fog_front) = false;
+#          id(light_fog_rear) = true;
+#          id(cruise_state_raw) = 1;
+
 canbus:
   - id: !extend laguna_can
     on_frame:

@@ -76,7 +76,7 @@ A custom, high-contrast automotive digital cockpit and CAN-Bus diagnostic consol
 
 ### 1. Main Cockpit (`main_page`)
 
-![Main Cockpit](doc/cockpit.jpg) ![Rear Park Assist Overlay](doc/park_radar.jpg)
+![Main Cockpit](doc/cockpit.jpg)
 
 Primary driving view modeled with a high-contrast dark theme and adaptive day/night brightness (`0x5EE`).
 

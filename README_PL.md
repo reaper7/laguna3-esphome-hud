@@ -79,7 +79,7 @@ Dedykowany, wysokokontrastowy cyfrowy kokpit samochodowy oraz konsola diagnostyc
 
 ### 1. Kokpit główny (`main_page`)
 
-![Main Cockpit](doc/cockpit.jpg) ![Nakładka radaru cofania](doc/park_radar.jpg)
+![Main Cockpit](doc/cockpit.jpg)
 
 Podstawowy ekran jazdy zaprojektowany w wysokokontrastowym ciemnym motywie z adaptacyjną jasnością dzień/noc (`0x5EE`).
 
