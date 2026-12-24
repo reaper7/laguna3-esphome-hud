@@ -6,8 +6,8 @@ namespace hud_defaults {
 
   // Backlight brightness defaults (0.0f .. 1.0f)
   constexpr float BRIGHT_DAY       = 0.85f;
-  constexpr float BRIGHT_NIGHT_MAX = 0.48f;
-  constexpr float BRIGHT_NIGHT_MIN = 0.18f;
+  constexpr float BRIGHT_NIGHT_MAX = 0.50f;
+  constexpr float BRIGHT_NIGHT_MIN = 0.28f;
 
   // Main UI widget-class defaults (px)
   constexpr int LEFT_MARGIN      = 4;
